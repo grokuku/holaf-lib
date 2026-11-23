@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""commit-msg — refuse les messages de commit creux (Docky / holaf-lib).
+
+Installation (une fois par dépôt) :
+
+    git config core.hooksPath .githooks
+
+Pourquoi : « update codex » sur un commit de 24 fichiers, « chore: no changes
+to commit » qui ajoute 127 lignes, « Update 5 files across 5 dirs »… Ces sujets
+ne disent ni quoi ni pourquoi : impossible de reviewer, de bisecter ou de
+comprendre l'historique. Ce hook impose un minimum d'information.
+
+Règles (voir docs/commit-messages.md) :
+  1. Formules creuses (comparaison insensible à la casse) → refus.
+  2. Préfixe conventionnel `feat|fix|docs|style|refactor|perf|test|build|ci|
+     chore|revert` + `(scope)` optionnel + `:` + description >= 15 caractères
+     significatifs → accepté. Description plus courte : acceptée seulement
+     avec un corps explicatif.
+  3. Sans préfixe conventionnel : préfixe OU corps OU sujet auto-suffisant
+     (>= 40 caractères) — sinon refus. Le sujet doit faire >= 15 caractères.
+  4. Exceptions (jamais bloquées) : `Merge`, `Revert`, `fixup!`, `squash!`,
+     `amend!`, `Initial commit`, et tout commit vide (`--allow-empty`).
+
+Contournement volontaire (merge/revert/commit vide, urgence) :
+
+    git commit --no-verify -m "..."
+
+Le hook ne modifie JAMAIS le message : il accepte ou refuse.
+"""
+
+import re
+import subprocess
+import sys
+
+# Longueur minimale de la partie « significative » du sujet (après le préfixe
+# conventionnel s'il y en a un).
+MIN_SUBJECT = 15
+
+# Sans préfixe conventionnel ET sans corps, le sujet doit être auto-suffisant :
+# à partir de 40 caractères il décrit le changement à lui seul.
+MIN_SELF_CONTAINED_SUBJECT = 40
+
+CONVENTIONAL_RE = re.compile(
+    r"^(?P<type>feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)"
+    r"(?:\((?P<scope>[^()\n]{1,60})\))?(?P<breaking>!)?:\s+(?P<desc>\S.*)$"
+)
+
+EXEMPT_RE = re.compile(
+    r"^(?:Merge\b|Revert\b|fixup!|squash!|amend!|Initial commit\b)",
+    re.IGNORECASE,
+)
+
+# Sujets vides de sens, comparés après normalisation (minuscules, espaces
+# compactés, point final retiré).
+CLICHES = {
+    "wip",
+    "temp",
+    "tmp",
+    "test",
+    "tests",
+    "fix",
+    "change",
+    "changes",
+    "update",
+    "updates",
+    "misc",
+    "misc changes",
+    "misc fixes",
+    "update codex",
+    "update files",
+    "update code",
+    "save",
+    "no changes to commit",
+    "no changes detected",
+    "nothing to commit",
+    "nothing to commit, working tree clean",
+    "chore: no changes to commit",
+    "chore: no changes detected",
+    "chore: nothing to commit",
+    "chore: update",
+    "chore: updates",
+}
+
+# Messages auto-générés (« Update 5 files across 5 dirs », « Update agent: 2
+# changes », « 3 files changed »…).
+AUTOGEN_RES = [
+    re.compile(r"^update \d+ files? across \d+ dirs?$"),
+    re.compile(r"^update \d+ files?(,? \d+ insertions?\(\+\))?(,? \d+ deletions?\(-\))?$"),
+    re.compile(r"^update \d+ changes?$"),
+    re.compile(r"^update [\w .:/-]+: \d+ changes?$"),
+    re.compile(r"^\d+ files? (?:changed|updated)$"),
+    re.compile(r"^(?:auto-?generated|auto commit|autocommit)$"),
+]
+
+
+def normalize(text: str) -> str:
+    """Lowercase, collapse whitespace, drop a trailing period."""
+    return " ".join(text.strip().split()).rstrip(".").lower()
+
+
+def is_empty_commit() -> bool:
+    """True when nothing is staged (``--allow-empty`` / amend with no change).
+
+    ``git diff --cached --quiet`` compares the index to HEAD (or to the empty
+    tree before the very first commit): exit code 1 means « there are staged
+    changes ». Any git failure is treated as « not empty » so the normal rules
+    still apply (fail closed, never silently accept a bad message because git
+    hiccupped).
+    """
+    try:
+        result = subprocess.run(
+            ["git", "diff", "--cached", "--quiet"],
+            capture_output=True,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0
+
+
+def read_message(path: str) -> tuple:
+    """Return (subject, body_lines) from the commit message file."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError as exc:
+        print(f"commit-msg: impossible de lire {path}: {exc}", file=sys.stderr)
+        return "", []
+
+    # Ignore les lignes de commentaire (#…) et les lignes vides.
+    kept = [line.strip() for line in lines if not line.lstrip().startswith("#")]
+    while kept and not kept[0]:
+        kept.pop(0)
+    if not kept:
+        return "", []
+    subject = kept[0].strip()
+    body = [line for line in kept[1:] if line]
+    return subject, body
+
+
+def reject(reason: str, example: str) -> None:
+    """Print a pedagogical (French) refusal and exit with status 1."""
+    print("", file=sys.stderr)
+    print("❌ Commit refusé — message creux ou insuffisant.", file=sys.stderr)
+    print("", file=sys.stderr)
+    print(f"Raison : {reason}", file=sys.stderr)
+    print("", file=sys.stderr)
+    print("Un bon message dit QUOI change et POURQUOI. Exemple :", file=sys.stderr)
+    for line in example.strip("\n").splitlines():
+        print(f"    {line}", file=sys.stderr)
+    print("", file=sys.stderr)
+    print("Règles détaillées : en-tête de .githooks/commit-msg, et convention", file=sys.stderr)
+    print("commune : holaf-lib/docs/conventions/commit-messages.md.", file=sys.stderr)
+    print("Pour passer outre (merge, revert, commit vide volontaire) :", file=sys.stderr)
+    print("    git commit --no-verify -m \"...\"", file=sys.stderr)
+    sys.exit(1)
+
+
+EXAMPLE = """
+fix(api): corriger le timeout de 30 s sur les appels Docker
+
+Le client partagé utilisait le timeout par défaut (60 s), ce qui faisait
+échouer les pulls lents. Le timeout est maintenant borné à 30 s.
+"""
+
+EXAMPLE_SHORT = """
+feat(inventory): exposer le chemin source des stacks
+
+L'écran Containers a besoin du chemin réel du compose pour l'éditeur.
+"""
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("commit-msg: chemin du fichier de message manquant.", file=sys.stderr)
+        return 1
+
+    subject, body = read_message(sys.argv[1])
+
+    # 1. Exceptions : merge, revert, fixup/squash, commit initial.
+    if subject and EXEMPT_RE.match(subject):
+        return 0
+
+    # 2. Commit vide (`--allow-empty`) : jamais bloqué, mais le message ne doit
+    #    pas être totalement vide (git le refuse déjà de son côté).
+    if is_empty_commit():
+        return 0
+
+    if not subject:
+        reject(
+            "le message est vide : il n'y a ni sujet ni corps.",
+            EXAMPLE,
+        )
+
+    normalized = normalize(subject)
+
+    # 3. Formules creuses.
+    if normalized in CLICHES:
+        reject(
+            f"« {subject} » est une formule générique qui ne décrit pas le "
+            "changement.",
+            EXAMPLE,
+        )
+    for pattern in AUTOGEN_RES:
+        if pattern.match(normalized):
+            reject(
+                f"« {subject} » ressemble à un message auto-généré (aucune "
+                "information sur le changement).",
+                EXAMPLE,
+            )
+
+    match = CONVENTIONAL_RE.match(subject)
+    if match:
+        desc = match.group("desc").strip()
+        if len(desc) < MIN_SUBJECT and not body:
+            reject(
+                f"description trop courte ({len(desc)} caractères après le "
+                f"préfixe, minimum {MIN_SUBJECT}) et aucun corps pour "
+                "expliquer le changement.",
+                EXAMPLE_SHORT,
+            )
+        return 0
+
+    # 4. Sans préfixe conventionnel : sujet significatif ET corps explicatif.
+    if len(subject) < MIN_SUBJECT:
+        reject(
+            f"sujet trop court ({len(subject)} caractères, minimum "
+            f"{MIN_SUBJECT}) et pas de préfixe conventionnel.",
+            EXAMPLE,
+        )
+    if not body and len(subject) < MIN_SELF_CONTAINED_SUBJECT:
+        reject(
+            "pas de préfixe conventionnel "
+            "(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert…) "
+            "ET pas de corps : ajoute un préfixe, un corps, ou un sujet "
+            f"auto-suffisant (>= {MIN_SELF_CONTAINED_SUBJECT} caractères).",
+            EXAMPLE,
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -35,6 +35,7 @@ Trois constats ont mené à cet espace :
 | Convention | Fichier | Pour qui | Ce qu'elle couvre |
 |---|---|---|---|
 | Intégration du SDK Pi | [`pi-sdk.md`](./pi-sdk.md) | Projets Node/TS qui utilisent `@earendil-works/pi-coding-agent` (aujourd'hui Pi-Web et Yuki) | Politique de version du SDK, surfaces d'API, patterns de façade (événements, erreurs, instrumentation, config), garde-fous d'exécution, concurrence, frontière de mutualisation, voie des projets Python |
+| Messages de commit | [`commit-messages.md`](./commit-messages.md) | Tout dépôt de l'écosystème (Docky et holaf-lib l'appliquent déjà) | Hook `commit-msg` refusant les messages creux/auto-générés : règles, exceptions, installation `core.hooksPath`, contournement `--no-verify` |
 | _(à compléter)_ | | | |
 
 > **Une nouvelle convention = un nouveau fichier + une ligne dans ce tableau.**
