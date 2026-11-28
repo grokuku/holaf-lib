@@ -82,6 +82,12 @@
       "category": "component",
       "description": "Panneau d'informations média GÉNÉRIQUE et instanciable : états vide/chargement/erreur/prêt, champs label/valeur (empilables, valeurs absentes omises), blocs de texte copiables (textarea auto-redimensionnée bornée, libellé de confirmation puis retour, placement avant/après), actions par bloc (confirmation injectable, disabled/isEnabled) et actions globales du panneau, preview synchrone optionnelle puis remplacement par resolve(item,{signal}) — annulation (AbortSignal) à chaque changement d'item/clear/refresh/destroy. Texte échappé par défaut (html:false), rien d'injecté sans opt-in ; CSS scopé --hl-*/holaf-infopane-* avec getCss() + injectStyles + nonce."
     },
+    "gallery": {
+      "version": "0.1.0",
+      "file": "js/holaf-gallery.js",
+      "category": "logic",
+      "description": "LE CONTRAT COMMUN de galerie média, en code PUR (zéro DOM, zéro CSS, zéro transport, zéro dépendance) : (1) schéma d'item canonique (path_canon clé opaque chemin local ou srv:<id>, server_id, filename, subfolder, format, mtime, size_bytes, kind, is_trashed, status, favorite, tags, has_prompt, has_workflow, created_at, width/height, duration_ms/codec, source_id) + normalizeItem(raw,{source_id}) qui accepte les DEUX schémas réels (ligne locale du pack `query_fields`, item serveur `_media_json`) et déduit la source à défaut ; (2) matrice de capacités canonique (edit, trash, restore, tags, autoTag, favorite, export, extractInject, serverDownload, pollDelta, mediaPlayback, preloadFull, videoPreview + listes fermées searchScopes/sortOptions) avec la règle « l'UI dérive TOUT des capacités, jamais de l'identité de la source » et deriveButtons ; (3) vocabulaire de filtres/tri aligné sur buildMediaListQuery (filename_search, prompt_search, workflow_search, tags, subfolders root/trashcan, kind, status, from/to, favorite tri-état, sort, page, limit) → buildQuery + queryToPairs, union fermée des 6 tris serveur avec sous-ensemble déclaré par provider et repli sur le défaut ; (4) dispatch d'action null-safe (action absente ou capacité false → null, jamais d'exception) + defineSource"
+    },
     "qrcode": {
       "version": "0.1.0",
       "file": "js/holaf-qrcode.js",
