@@ -93,6 +93,12 @@
       "file": "js/holaf-qrcode.js",
       "category": "component",
       "description": "Générateur de QR codes AUTO-HÉBERGÉ (zéro dépendance runtime, aucun service tiers) : encodage ISO/IEC 18004 mode byte UTF-8, versions 1-40, correction L/M/Q/H, Reed-Solomon + entrelacement, masque par pénalités (4 règles) ou forcé ; rendu SVG (1 path), canvas et dataURL ; API encode/getMatrix/capacity/minimalVersion/render/renderCanvas/toDataURL + getCss/configure/nonce. Validation de test par décodage aller-retour (jsqr) et oracle matriciel (qrcode-generator), devDependencies de TEST uniquement."
+    },
+    "imageeditor": {
+      "version": "0.1.0",
+      "file": "js/holaf-image-editor.js",
+      "category": "logic",
+      "description": "NOYAU DE CALCUL + SCHÉMA d'un éditeur d'image, pur (aucun DOM, aucun réseau, aucun module externe, aucune clé i18n) : tableaux RGBA + dimensions en entrée/sortie, l'hôte fait le pont. 0.1.0 : schéma `.edt` v2 du pack repris TEL QUEL (clé `v`, controls id/type/zones|value, crop x/y/w/h fractionnaire, targetFps/playbackRate/interpolate, tolérance v1 value/range + format plat historique) avec migration IDEMPOTENTE qui ne perd jamais la valeur ; validateEdits à codes stables (too_many_controls, unknown_type, out_of_bounds, bad_crop, duplicate_id, mask_ref_unknown) ; buildPipeline (segments ouverts par un contrôle mask, passes tonales ordonnées all→shadows→midtones→highlights puis effets spatiaux, crop fractionnaire) et resolveCrop (rectangle entier). Spécification NORMATIVE tranchée : arrondi half-up, clamp [0,255], luminance Rec.601 unique, masque de bande calculé sur l'ENTRÉE de la passe puis composite (sémantique serveur), contraste à pivot FIXE 128, saturation Rec.601, hue en HSV ENTIER (LUT de décalage 360 entrées), pixelate à représentant supérieur gauche, blur = BOX BLUR entier (somme + k//2)//k, sharpen = UNSHARP entier 3×3 sans seuil, vignette analytique unique, crop appliqué EN DERNIER. Parité JS↔Python visée à ZÉRO LSB : PARITY_SPEC + PARITY_CASES (220 cas déterministes 1×1→32×32, masques+feather, crop, 0/255) + renderParityCase, fixtures émises par scripts/holaf-parity-emit.mjs (--out / --check)."
     }
   }
 }
