@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>HolafCharts — page blanche (démo autonome)</title>
+<!-- Démo autonome : AUCUN asset externe, un seul fichier de brique.
+     La brique est un module ES : servir cette page en HTTP, par exemple
+         python3 -m http.server 8000
+     puis ouvrir http://127.0.0.1:8000/lab/holaf-charts-demo.html
+     (un file:// bloque l'import de module, comme pour holaf-toast / holaf-modal). -->
+<style>
+    /* AUCUN style de graphique ici : la brique s'injecte elle-même (getCss()).
+       Les règles ci-dessous n'habillent que la page de démonstration. */
+    body { margin: 0; padding: 24px; background: #fff; color: #222;
+           font: 13px/1.5 system-ui, sans-serif; }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    h2 { font-size: 12px; font-weight: 600; margin: 22px 0 6px; color: #666;
+         text-transform: uppercase; letter-spacing: .08em; }
+    .box { border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px;
+           margin-bottom: 8px; max-width: 900px; }
+</style>
+</head>
+<body>
+<h1>HolafCharts 0.1.0 — brique autonome</h1>
+<p>Page blanche, zéro dépendance, zéro CSS de graphique : tout vient de
+   <code>js/holaf-charts.js</code>.</p>
+
+<h2>1. Barres empilées — 24 h</h2>
+<div class="box" id="c1"></div>
+
+<h2>2. Aires empilées — 7 jours</h2>
+<div class="box" id="c2"></div>
+
+<h2>3. Courbes + axe dual explicite</h2>
+<div class="box" id="c3"></div>
+
+<h2>4. Barres horizontales</h2>
+<div class="box" id="c4"></div>
+
+<h2>5. Densité : 168 points (7 j × 24 h)</h2>
+<div class="box" id="c5"></div>
+
+<script type="module">
+import { HolafCharts } from "../js/holaf-charts.js";
+
+// Rien à installer côté page : le CSS de la brique s'injecte tout seul.
+console.log("HolafCharts", HolafCharts.version, "|", HolafCharts.getCss().length, "octets de CSS");
+
+const HEURES = Array.from({ length: 24 }, (_, h) => h + "h");
+const JOURS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+
+// 1. barres empilées : ok (accent du thème ou repli) + danger
+HolafCharts.barsStacked(document.getElementById("c1"), {
+    labels: HEURES,
+    series: [
+        { name: "succès", tone: "ok", values: HEURES.map((_, h) => 20 + ((h * 37) % 60)) },
+        { name: "erreurs", tone: "danger", values: HEURES.map((_, h) => (h % 7 === 0 ? 9 : 1)) },
+    ],
+    unit: "appels",
+});
+
+// 2. aires empilées sur 7 jours
+HolafCharts.stackedArea(document.getElementById("c2"), {
+    labels: JOURS,
+    series: [
+        { name: "ok", tone: "ok", values: [120, 190, 150, 210, 240, 90, 60] },
+        { name: "warn", tone: "warn", values: [20, 30, null, 40, 15, 8, 5] },
+    ],
+    unit: "requêtes",
+});
+
+// 3. courbes, axe droit EXPLICITE (series[1] = taux, autre échelle)
+HolafCharts.lines(document.getElementById("c3"), {
+    labels: HEURES,
+    series: [
+        { name: "appels", tone: "accent", values: HEURES.map((_, h) => 40 + ((h * 53) % 80)) },
+        { name: "taux d'erreur", tone: "danger", dashed: true,
+          values: HEURES.map((_, h) => (h * 7) % 5) },
+    ],
+    axes: { left: "appels", right: "%" },
+});
+
+// 4. barres horizontales
+HolafCharts.hbars(document.getElementById("c4"), {
+    labels: ["deepseek-v3", "qwen2.5-coder", "llama-3.3-70b", "mistral-small", "autre"],
+    values: [1840, 960, 420, 210, 75],
+    unit: "appels",
+});
+
+// 5. 168 points : 7 jours × 24 h, granularité horaire
+const labels168 = [];
+const values168 = [];
+for (let j = 0; j < 7; j++) {
+    for (let h = 0; h < 24; h++) {
+        labels168.push(JOURS[j] + " " + h + "h");
+        values168.push(Math.round(40 + 35 * Math.sin((h - 6) / 24 * 2 * Math.PI) + (j * 3) + (h % 4)));
+    }
+}
+window.demo168 = HolafCharts.barsStacked(document.getElementById("c5"), {
+    labels: labels168,
+    series: [{ name: "appels", tone: "accent", values: values168 }],
+    unit: "appels",
+});
+</script>
+</body>
+</html>
