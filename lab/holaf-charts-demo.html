@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>HolafCharts — page blanche (démo autonome)</title>
+<title>HolafCharts 0.5.0 — démo autonome (infobulles, aires, marqueurs, légende en colonne)</title>
 <!-- Démo autonome : AUCUN asset externe, un seul fichier de brique.
      La brique est un module ES : servir cette page en HTTP, par exemple
          python3 -m http.server 8000
@@ -10,35 +10,171 @@
      (un file:// bloque l'import de module, comme pour holaf-toast / holaf-modal). -->
 <style>
     /* AUCUN style de graphique ici : la brique s'injecte elle-même (getCss()).
-       Les règles ci-dessous n'habillent que la page de démonstration. */
-    body { margin: 0; padding: 24px; background: #fff; color: #222;
+       Les règles ci-dessous n'habillent que la page de démonstration.
+       Les cartes portent les VARIABLES du thème holaf « neutre » (preset
+       neutre-dark / neutre-light) pour mesurer un contraste RÉEL. */
+    body { margin: 0; padding: 24px; background: #0f1012; color: #e6e6e6;
            font: 13px/1.5 system-ui, sans-serif; }
     h1 { font-size: 16px; margin: 0 0 4px; }
-    h2 { font-size: 12px; font-weight: 600; margin: 22px 0 6px; color: #666;
+    h2 { font-size: 12px; font-weight: 600; margin: 22px 0 6px; color: #9aa0a6;
          text-transform: uppercase; letter-spacing: .08em; }
-    .box { border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px;
-           margin-bottom: 8px; max-width: 900px; }
+    p { max-width: 900px; color: #b9bfc6; }
+    code { font: 12px ui-monospace, monospace; color: #e6e6e6; }
+    .box { box-sizing: content-box; width: 640px; max-width: 100%; padding: 14px;
+           margin-bottom: 8px; border-radius: 12px; border: 1px solid; }
+    .dark { --holaf-surface: #171717; --holaf-surface-elev: #252626;
+            --holaf-surface-raised: #313233; --holaf-border: #494a4d;
+            --holaf-text: #eff2f6; --holaf-text-muted: #babec4;
+            --holaf-accent: #aeb1b5; --holaf-warn: #fbbf24;
+            --holaf-danger: #f87171; --holaf-ok: #34d399;
+            background: var(--holaf-surface-elev); border-color: var(--holaf-border); }
+    .light { --holaf-surface: #eeeeee; --holaf-surface-elev: #ffffff;
+             --holaf-surface-raised: #dfdfe0; --holaf-border: #bfc1c4;
+             --holaf-text: #20262c; --holaf-text-muted: #3b434c;
+             --holaf-accent: #515457; --holaf-warn: #c28100;
+             --holaf-danger: #cd2323; --holaf-ok: #15803d;
+             background: var(--holaf-surface-elev); border-color: var(--holaf-border);
+             color: var(--holaf-text); }
+    .pair { display: flex; flex-direction: column; gap: 10px; }
+    /* Cartes SANS aucune variable de thème : force le REPLI HEX des couleurs. */
+    .plain { box-sizing: content-box; width: 640px; max-width: 100%; padding: 14px;
+             margin-bottom: 8px; border-radius: 12px; border: 1px solid #c8c8c8; }
+    .plain-dark { background: #161616; border-color: #2a2d31; color: #b9bfc6; }
+    .plain-white { background: #ffffff; color: #444; }
+    .tag { font: 11px/1 ui-monospace, monospace; text-transform: uppercase;
+           letter-spacing: .08em; color: #9aa0a6; margin: 0 0 6px; }
+    .light .tag { color: var(--holaf-text-muted); }
+    pre#report, pre#report-050 { font: 11px/1.6 ui-monospace, monospace; white-space: pre-wrap;
+                 background: #16181b; border: 1px solid #2a2d31; border-radius: 8px;
+                 padding: 10px 12px; max-width: 900px; color: #c9cfd6; }
 </style>
 </head>
 <body>
-<h1>HolafCharts 0.1.0 — brique autonome</h1>
+<h1>HolafCharts 0.5.0 — brique autonome</h1>
 <p>Page blanche, zéro dépendance, zéro CSS de graphique : tout vient de
-   <code>js/holaf-charts.js</code>.</p>
+   <code>js/holaf-charts.js</code>. Les cartes font <strong>640 px de contenu</strong>
+   et portent les variables du thème holaf <code>neutre</code>.</p>
 
-<h2>1. Barres empilées — 24 h</h2>
-<div class="box" id="c1"></div>
+<h2>1. AVANT / APRÈS — même carte de 640 px, thème sombre</h2>
+<div class="pair">
+    <div class="box dark" id="before-box">
+        <p class="tag">avant — sans fontSizePx : 10 unités = 6,4 px réels</p>
+        <div id="c1"></div>
+    </div>
+    <div class="box dark" id="after-box">
+        <p class="tag">après — fontSizePx: 11 = 11 px réels</p>
+        <div id="c2"></div>
+    </div>
+</div>
 
-<h2>2. Aires empilées — 7 jours</h2>
-<div class="box" id="c2"></div>
+<h2>2. APRÈS en thème CLAIR (contraste ≥ 3:1 sur le fond de carte)</h2>
+<div class="box light" id="light-box">
+    <p class="tag">fontSizePx: 11 — preset neutre-light</p>
+    <div id="c3"></div>
+</div>
 
-<h2>3. Courbes + axe dual explicite</h2>
-<div class="box" id="c3"></div>
+<h2>3. Aires empilées — 7 jours</h2>
+<div class="box dark" id="c4"></div>
 
-<h2>4. Barres horizontales</h2>
-<div class="box" id="c4"></div>
+<h2>4. Courbes + axe dual explicite</h2>
+<div class="box dark" id="c5"></div>
 
-<h2>5. Densité : 168 points (7 j × 24 h)</h2>
-<div class="box" id="c5"></div>
+<h2>5. Barres horizontales (valeurs en bout de barre)</h2>
+<div class="box dark" id="c6"></div>
+
+<h2>6. Densité : 168 points (7 j × 24 h)</h2>
+<div class="box dark" id="c7"></div>
+
+<h2>7. Repli HEX (carte SANS variables de thème) — lisible en sombre ET en clair</h2>
+<div class="plain plain-dark" id="plain-dark-box">
+    <p class="tag">aucune variable --holaf-*/--hc-* : repli #8a9199 sur #161616</p>
+    <div id="c8"></div>
+</div>
+<div class="plain plain-white" id="plain-white-box">
+    <p class="tag">aucune variable --holaf-*/--hc-* : repli #8a9199 sur #ffffff</p>
+    <div id="c9"></div>
+</div>
+
+<h2>9. hbars multicolore (`colors`) + légende</h2>
+<div class="box dark" id="c10"></div>
+<div class="box dark" id="c11" style="--hc-accent: #f59e0b"></div>
+
+<h2>10. Camembert (`pie`) et anneau (`donut`)</h2>
+<div class="pair">
+    <div class="box dark" id="c12"></div>
+    <div class="box dark" id="c13"></div>
+</div>
+<div class="box light" id="c14"></div>
+
+<h2>11. Légende <code>legend: true</code> sur les 4 types existants</h2>
+<div class="box dark" id="c15"></div>
+<div class="box dark" id="c16"></div>
+<div class="box dark" id="c17"></div>
+<div class="box dark" id="c18"></div>
+
+<h2>12. Cas limites du camembert (une part, somme nulle, 12 parts)</h2>
+<div class="pair">
+    <div class="box dark" id="c19"></div>
+    <div class="box dark" id="c20"></div>
+    <div class="box dark" id="c21"></div>
+</div>
+
+<h2>13. Infobulle au survol (<code>tooltip: true</code>) — un par type</h2>
+<p>Survolez (ou <strong>tabulez puis flèches gauche/droite</strong> : le conteneur est
+   focusable, la valeur est annoncée par une région <code>aria-live</code>, Échap ferme).</p>
+<div class="box dark" id="tt1-box" style="margin-bottom:14px">
+    <p class="tag">barsStacked — tooltip: true (1 ligne par série)</p>
+    <div id="c22"></div>
+</div>
+<div class="box dark" id="tt2-box" style="margin-bottom:14px">
+    <p class="tag">stackedArea — tooltip: true (trou absent de l'infobulle)</p>
+    <div id="c23"></div>
+</div>
+<div class="box dark" id="tt3-box" style="margin-bottom:14px">
+    <p class="tag">lines — tooltip: true (axe dual)</p>
+    <div id="c24"></div>
+</div>
+<div class="box dark" id="tt4-box" style="margin-bottom:14px">
+    <p class="tag">hbars — tooltip: true</p>
+    <div id="c25"></div>
+</div>
+<div class="box dark" id="tt5-box" style="margin-bottom:14px">
+    <p class="tag">pie — tooltip: true (valeur + pourcentage)</p>
+    <div id="c26"></div>
+</div>
+<div class="box dark" id="tt6-box" style="margin-bottom:14px">
+    <p class="tag">168 points — tooltip: true (la cible de survol est la BANDE entière)</p>
+    <div id="c27"></div>
+</div>
+
+<h2>14. Courbes enrichies — <code>area</code> + <code>points</code> + <code>smooth</code> (0.5.0)</h2>
+<div class="box dark" id="c28">
+    <p class="tag">12 points — area: true · points: true · smooth: true · légende en colonne</p>
+    <div id="c28host"></div>
+</div>
+<div class="box dark" id="c29">
+    <p class="tag">168 points — area: 0.25 · points: true (espacement automatique au-delà de 60)</p>
+    <div id="c29host"></div>
+</div>
+
+<h2>15. Légende en colonne (<code>legend: { position: "right" }</code>) — 0.5.0</h2>
+<div class="box dark" id="c30">
+    <p class="tag">anneau, 4 parts — la colonne occupe la droite, le <code>&lt;svg&gt;</code> rétrécit</p>
+    <div id="c30host"></div>
+</div>
+<div class="box dark" id="c31">
+    <p class="tag">camembert, 20 parts — la COLONNE défile, le conteneur jamais</p>
+    <div id="c31host" style="height: 280px"></div>
+</div>
+
+<div class="box dark" id="c32">
+    <p class="tag">camembert, 4 parts — <code>position: "left"</code> (la colonne passe AVANT le <code>&lt;svg&gt;</code>)</p>
+    <div id="c32host"></div>
+</div>
+
+<h2>8. Mesures relevées dans cette page</h2>
+<pre id="report"></pre>
+<pre id="report-050"></pre>
 
 <script type="module">
 import { HolafCharts } from "../js/holaf-charts.js";
@@ -46,31 +182,50 @@ import { HolafCharts } from "../js/holaf-charts.js";
 // Rien à installer côté page : le CSS de la brique s'injecte tout seul.
 console.log("HolafCharts", HolafCharts.version, "|", HolafCharts.getCss().length, "octets de CSS");
 
+const FONT_PX = HolafCharts.defaultFontSizePx; // 11 px réels (valeur recommandée)
 const HEURES = Array.from({ length: 24 }, (_, h) => h + "h");
 const JOURS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+const SERIES = [
+    { name: "succès", tone: "ok", values: HEURES.map((_, h) => 20 + ((h * 37) % 60)) },
+    { name: "erreurs", tone: "danger", values: HEURES.map((_, h) => (h % 7 === 0 ? 9 : 1)) },
+];
 
-// 1. barres empilées : ok (accent du thème ou repli) + danger
+// 1. AVANT : comportement 0.1.0, aucune option de taille (10 unités = 6,4 px à 640 px).
 HolafCharts.barsStacked(document.getElementById("c1"), {
     labels: HEURES,
-    series: [
-        { name: "succès", tone: "ok", values: HEURES.map((_, h) => 20 + ((h * 37) % 60)) },
-        { name: "erreurs", tone: "danger", values: HEURES.map((_, h) => (h % 7 === 0 ? 9 : 1)) },
-    ],
+    series: SERIES,
     unit: "appels",
 });
 
-// 2. aires empilées sur 7 jours
-HolafCharts.stackedArea(document.getElementById("c2"), {
+// 2. APRÈS : la même chose, avec la taille en pixels RÉELS.
+const after = HolafCharts.barsStacked(document.getElementById("c2"), {
+    labels: HEURES,
+    series: SERIES,
+    unit: "appels",
+    fontSizePx: FONT_PX,
+});
+
+// 3. Même graphique en thème CLAIR (contraste mesuré sur le fond de la carte).
+const light = HolafCharts.barsStacked(document.getElementById("c3"), {
+    labels: HEURES,
+    series: SERIES,
+    unit: "appels",
+    fontSizePx: FONT_PX,
+});
+
+// 4. Aires empilées sur 7 jours (avec un trou).
+HolafCharts.stackedArea(document.getElementById("c4"), {
     labels: JOURS,
     series: [
         { name: "ok", tone: "ok", values: [120, 190, 150, 210, 240, 90, 60] },
         { name: "warn", tone: "warn", values: [20, 30, null, 40, 15, 8, 5] },
     ],
     unit: "requêtes",
+    fontSizePx: FONT_PX,
 });
 
-// 3. courbes, axe droit EXPLICITE (series[1] = taux, autre échelle)
-HolafCharts.lines(document.getElementById("c3"), {
+// 5. Courbes, axe droit EXPLICITE (series[1] = taux, autre échelle).
+HolafCharts.lines(document.getElementById("c5"), {
     labels: HEURES,
     series: [
         { name: "appels", tone: "accent", values: HEURES.map((_, h) => 40 + ((h * 53) % 80)) },
@@ -78,16 +233,18 @@ HolafCharts.lines(document.getElementById("c3"), {
           values: HEURES.map((_, h) => (h * 7) % 5) },
     ],
     axes: { left: "appels", right: "%" },
+    fontSizePx: FONT_PX,
 });
 
-// 4. barres horizontales
-HolafCharts.hbars(document.getElementById("c4"), {
+// 6. Barres horizontales : libellés de catégorie ET valeurs agrandis.
+HolafCharts.hbars(document.getElementById("c6"), {
     labels: ["deepseek-v3", "qwen2.5-coder", "llama-3.3-70b", "mistral-small", "autre"],
     values: [1840, 960, 420, 210, 75],
     unit: "appels",
+    fontSizePx: FONT_PX,
 });
 
-// 5. 168 points : 7 jours × 24 h, granularité horaire
+// 7. 168 points : 7 jours × 24 h, granularité horaire.
 const labels168 = [];
 const values168 = [];
 for (let j = 0; j < 7; j++) {
@@ -96,11 +253,600 @@ for (let j = 0; j < 7; j++) {
         values168.push(Math.round(40 + 35 * Math.sin((h - 6) / 24 * 2 * Math.PI) + (j * 3) + (h % 4)));
     }
 }
-window.demo168 = HolafCharts.barsStacked(document.getElementById("c5"), {
+const dense = HolafCharts.barsStacked(document.getElementById("c7"), {
     labels: labels168,
     series: [{ name: "appels", tone: "accent", values: values168 }],
     unit: "appels",
+    fontSizePx: FONT_PX,
 });
+window.demo168 = dense;
+
+// 8/9. Cartes SANS variables de thème : seul le repli hex colore les libellés.
+const PLAIN = [
+    HolafCharts.barsStacked(document.getElementById("c8"), {
+        labels: ["0h", "6h", "12h", "18h"],
+        series: [{ name: "appels", tone: "ok", values: [40, 75, 52, 61] }],
+        unit: "appels",
+        fontSizePx: FONT_PX,
+    }),
+    HolafCharts.barsStacked(document.getElementById("c9"), {
+        labels: ["0h", "6h", "12h", "18h"],
+        series: [{ name: "appels", tone: "ok", values: [40, 75, 52, 61] }],
+        unit: "appels",
+        fontSizePx: FONT_PX,
+    }),
+];
+
+// ─── 0.2.0 : couleurs par barre, légende, camembert / anneau ─────────────────
+// 10. hbars multicolore : un TON ou une COULEUR CSS BRUTE par barre.
+HolafCharts.hbars(document.getElementById("c10"), {
+    labels: ["deepseek-v3", "qwen2.5-coder", "llama-3.3-70b", "mistral-small", "autre"],
+    values: [1840, 960, 420, 210, 75],
+    colors: ["danger", "#7c5cff", "ok", "rgb(56, 189, 248)", "warn"],
+    unit: "appels",
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+
+// 11. hbars + tableau PLUS COURT que les données : les barres sans entrée
+//     retombent sur le ton `accent` (surchargé ici en orange vif via --hc-accent,
+//     pour que la démonstration soit lisible : le ton accent du thème neutre est
+//     un gris). Une seule entrée, elle, s'appliquerait à TOUTES les barres.
+HolafCharts.hbars(document.getElementById("c11"), {
+    labels: ["a", "b", "c", "d"],
+    values: [40, 30, 20, 10],
+    colors: ["ok", "ok"], // tableau plus court ⇒ les dernières retombent sur accent
+    unit: "appels",
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+
+// 12. Camembert (donut absent) avec légende et couleurs par part.
+const pieFlat = HolafCharts.pie(document.getElementById("c12"), {
+    labels: ["succès", "erreurs", "annulés", "timeout"],
+    values: [720, 180, 70, 30],
+    colors: ["ok", "danger", "warn", "accent"],
+    unit: "appels",
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+
+// 13. Anneau (donut: true) : trou central + TOTAL au centre via `format`.
+const pieDonut = HolafCharts.pie(document.getElementById("c13"), {
+    labels: ["succès", "erreurs", "annulés", "timeout"],
+    values: [720, 180, 70, 30],
+    colors: ["ok", "danger", "warn", "accent"],
+    donut: true,
+    unit: "appels",
+    legend: true,
+    format: (n) => n + " appels",
+    fontSizePx: FONT_PX,
+});
+
+// 14. Anneau en thème CLAIR (contraste des pourcentages sur les parts).
+const pieLight = HolafCharts.pie(document.getElementById("c14"), {
+    labels: ["ok", "warn", "danger"],
+    values: [80, 15, 5],
+    colors: ["ok", "warn", "danger"],
+    donut: 0.35,
+    legend: { position: "top" },
+    fontSizePx: FONT_PX,
+});
+
+// 15/16/17/18. Légende sur les quatre types existants.
+HolafCharts.barsStacked(document.getElementById("c15"), {
+    labels: JOURS,
+    series: [
+        { name: "succès", tone: "ok", values: [120, 190, 150, 210, 240, 90, 60] },
+        { name: "erreurs", tone: "danger", values: [12, 19, 15, 21, 24, 9, 6] },
+    ],
+    unit: "appels",
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+HolafCharts.stackedArea(document.getElementById("c16"), {
+    labels: JOURS,
+    series: [
+        { name: "cache", tone: "ok", values: [120, 190, 150, 210, 240, 90, 60] },
+        { name: "origine", tone: "warn", values: [20, 30, null, 40, 15, 8, 5] },
+    ],
+    unit: "requêtes",
+    legend: { position: "top" },
+    fontSizePx: FONT_PX,
+});
+HolafCharts.lines(document.getElementById("c17"), {
+    labels: HEURES,
+    series: [
+        { name: "appels", tone: "accent", values: HEURES.map((_, h) => 40 + ((h * 53) % 80)) },
+        { name: "taux d'erreur", tone: "danger", dashed: true,
+          values: HEURES.map((_, h) => (h * 7) % 5) },
+    ],
+    axes: { left: "appels", right: "%" },
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+HolafCharts.hbars(document.getElementById("c18"), {
+    labels: ["ok", "warn", "danger"],
+    values: [12, 4, 1],
+    colors: ["ok", "warn", "danger"],
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+
+// 19/20/21. Cas limites : part unique (cercle plein), somme nulle (état vide),
+//            12 parts (angles tous distincts).
+const pieSingle = HolafCharts.pie(document.getElementById("c19"), {
+    labels: ["unique"],
+    values: [42],
+    colors: ["accent"],
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+const pieEmpty = HolafCharts.pie(document.getElementById("c20"), {
+    labels: ["vide"],
+    values: [0],
+    legend: true,
+    fontSizePx: FONT_PX,
+});
+const pieTwelve = HolafCharts.pie(document.getElementById("c21"), {
+    labels: Array.from({ length: 12 }, (_, i) => "m" + (i + 1)),
+    values: Array.from({ length: 12 }, () => 5),
+    // 12 arcs VISIBLEMENT distincts : alternance de tons et de couleurs brutes.
+    colors: [
+        "ok", "#7c5cff", "danger", "#38bdf8", "warn", "#f472b6",
+        "accent", "#22d3ee", "ok", "#a3e635", "danger", "#fb923c",
+    ],
+    donut: true,
+    legend: true,
+    unit: "parts",
+    fontSizePx: FONT_PX,
+});
+
+// 22..27. INFOBULLE (0.3.0) : une instance par type, plus la densité 168 points.
+const tt1 = HolafCharts.barsStacked(document.getElementById("c22"), {
+    labels: HEURES.slice(0, 12),
+    series: [
+        { name: "succès", tone: "ok", values: HEURES.slice(0, 12).map((_, h) => 20 + ((h * 37) % 60)) },
+        { name: "erreurs", tone: "danger", values: HEURES.slice(0, 12).map((_, h) => (h % 5 === 0 ? 9 : 1)) },
+    ],
+    unit: "appels",
+    format: (n) => n.toLocaleString("fr-FR"),
+    fontSizePx: FONT_PX,
+    tooltip: true,
+});
+const tt2 = HolafCharts.stackedArea(document.getElementById("c23"), {
+    labels: JOURS,
+    series: [
+        { name: "ok", tone: "ok", values: [120, 190, 150, 210, 240, 90, 60] },
+        { name: "warn", tone: "warn", values: [20, 30, null, 40, 15, 8, 5] },
+    ],
+    unit: "requêtes",
+    fontSizePx: FONT_PX,
+    tooltip: true,
+});
+const tt3 = HolafCharts.lines(document.getElementById("c24"), {
+    labels: HEURES.slice(0, 12),
+    series: [
+        { name: "appels", tone: "accent", values: HEURES.slice(0, 12).map((_, h) => 40 + ((h * 53) % 80)) },
+        { name: "taux", tone: "danger", dashed: true, values: HEURES.slice(0, 12).map((_, h) => (h * 7) % 5) },
+    ],
+    axes: { left: "appels", right: "%" },
+    fontSizePx: FONT_PX,
+    tooltip: { mode: "nearest" },
+});
+const tt4 = HolafCharts.hbars(document.getElementById("c25"), {
+    labels: ["deepseek-v3", "qwen2.5-coder", "llama-3.3-70b", "mistral-small"],
+    values: [1840, 960, 420, 210],
+    unit: "appels",
+    format: (n) => n.toLocaleString("fr-FR"),
+    fontSizePx: FONT_PX,
+    tooltip: true,
+});
+const tt5 = HolafCharts.pie(document.getElementById("c26"), {
+    labels: ["succès", "erreurs", "annulés", "timeout"],
+    values: [720, 180, 70, 30],
+    colors: ["ok", "danger", "warn", "accent"],
+    donut: true,
+    unit: "appels",
+    format: (n) => n.toLocaleString("fr-FR"),
+    fontSizePx: FONT_PX,
+    tooltip: true,
+});
+const tt6 = HolafCharts.barsStacked(document.getElementById("c27"), {
+    labels: labels168,
+    series: [{ name: "appels", tone: "accent", values: values168 }],
+    unit: "appels",
+    fontSizePx: FONT_PX,
+    tooltip: true,
+});
+window.demoTooltips = { tt1, tt2, tt3, tt4, tt5, tt6 };
+
+// Mesure CDP : contenu, hors <svg>, taille de texte réelle, position dans la carte.
+function tooltipProbe(id) {
+    const boxEl = document.getElementById(id);
+    const node = boxEl.querySelector(".holaf-chart__tooltip");
+    const host = node ? node.parentNode : null;
+    const hostRect = host ? host.getBoundingClientRect() : null;
+    const r = node ? node.getBoundingClientRect() : null;
+    return {
+        id,
+        present: !!node,
+        inSvg: node ? node.closest("svg") !== null : null,
+        hidden: node ? node.hidden : null,
+        text: node ? node.textContent : null,
+        liveText: (function () {
+            const live = boxEl.querySelector(".holaf-chart__live");
+            return live ? live.textContent : null;
+        })(),
+        fontSizePx: node ? parseFloat(getComputedStyle(node).fontSize) : null,
+        pointerEvents: node ? getComputedStyle(node).pointerEvents : null,
+        position: node ? getComputedStyle(node).position : null,
+        hostPosition: host ? getComputedStyle(host).position : null,
+        tabindex: host ? host.getAttribute("tabindex") : null,
+        box: hostRect ? { w: Math.round(hostRect.width), h: Math.round(hostRect.height) } : null,
+        rect: r
+            ? { left: Math.round(r.left), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }
+            : null,
+        insideBox:
+            r && hostRect
+                ? r.left >= hostRect.left - 1 &&
+                  r.top >= hostRect.top - 1 &&
+                  r.right <= hostRect.right + 1 &&
+                  r.bottom <= hostRect.bottom + 1
+                : null,
+    };
+}
+window.demoTooltipProbe = tooltipProbe;
+
+// ─── Mesures : taille de police RÉELLE (px) et contraste des libellés ────────
+function rgbOf(value) {
+    const m = String(value).match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const parts = m[1].split(",").map(Number);
+    return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+}
+function lum({ r, g, b }) {
+    const f = (v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function ratio(fg, bg) {
+    const l1 = lum(fg);
+    const l2 = lum(bg);
+    const hi = Math.max(l1, l2);
+    const lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+}
+function measure(name, box, handle) {
+    const label = box.querySelector(".holaf-chart__label--y") || box.querySelector(".holaf-chart__label");
+    const value = box.querySelector(".holaf-chart__value");
+    const svg = box.querySelector("svg");
+    const cs = getComputedStyle(label);
+    const card = rgbOf(getComputedStyle(box).backgroundColor);
+    const fg = rgbOf(cs.fill || cs.getPropertyValue("fill"));
+    // Taille RÉELLE : la police est en unités viewBox, le SVG est mis à
+    // l'échelle de sa largeur rendue → px = unités × largeurRendue / 1000.
+    const svgW = svg.getBoundingClientRect().width;
+    const px = (parseFloat(cs.fontSize) * svgW) / 1000;
+    return {
+        name,
+        svgWidth: Math.round(svgW * 100) / 100,
+        units: parseFloat(cs.fontSize),
+        px: Math.round(px * 100) / 100,
+        valueUnits: value ? parseFloat(getComputedStyle(value).fontSize) : null,
+        fill: cs.fill,
+        cardBg: getComputedStyle(box).backgroundColor,
+        contrast: fg && card ? Math.round(ratio(fg, card) * 100) / 100 : null,
+        labelsX: box.querySelectorAll(".holaf-chart__label--x").length,
+        observer: !!handle.observer,
+        version: handle.version,
+    };
+}
+
+// ─── Mesures 0.2.0 : arcs, angles, légende hors <svg>, taille réelle ────────
+function pieMeasure(id, handle) {
+    const box = document.getElementById(id);
+    const svg = box.querySelector("svg");
+    const arcs = Array.from(box.querySelectorAll(".holaf-chart__slice"));
+    const fills = arcs.map((a) => getComputedStyle(a).fill);
+    const shares = arcs.map((a) => Number(a.getAttribute("data-share")));
+    const pct = Array.from(box.querySelectorAll(".holaf-chart__pie-percent"));
+    const pctPx = pct.map((t) => {
+        const cs = getComputedStyle(t);
+        return Math.round(((parseFloat(cs.fontSize) * svg.getBoundingClientRect().width) / 1000) * 100) / 100;
+    });
+    const legend = box.querySelector(".holaf-chart__legend");
+    const total = box.querySelector(".holaf-chart__total");
+    return {
+        id,
+        arcs: arcs.length,
+        distinctFills: Array.from(new Set(fills)).length,
+        fills,
+        angleSum: Math.round((shares.reduce((a, b) => a + b, 0) / 100) * 360 * 100) / 100,
+        inner: handle.geometry.inner,
+        outer: handle.geometry.r,
+        pctCount: pct.length,
+        pctMinPx: pctPx.length ? Math.min(...pctPx) : null,
+        total: total ? total.textContent : null,
+        totalPx: total
+            ? Math.round(((parseFloat(getComputedStyle(total).fontSize) * svg.getBoundingClientRect().width) / 1000) * 100) / 100
+            : null,
+        legendItems: legend ? legend.querySelectorAll(".holaf-chart__legend-item").length : 0,
+        legendInSvg: legend ? legend.closest("svg") !== null : null,
+        legendVisible: legend ? legend.getBoundingClientRect().height > 0 : null,
+        legendSwatches: legend
+            ? Array.from(legend.querySelectorAll(".holaf-chart__legend-swatch")).map(
+                  (n) => getComputedStyle(n).backgroundColor
+              )
+            : [],
+    };
+}
+
+const PIES = {
+    c12: pieFlat,
+    c13: pieDonut,
+    c14: pieLight,
+    c19: pieSingle,
+    c20: pieEmpty,
+    c21: pieTwelve,
+};
+window.demoPies = PIES;
+const visual = Object.keys(PIES).map((id) => pieMeasure(id, PIES[id]));
+window.demoVisual = visual;
+
+// hbars multicolore : fills distincts et légende hors <svg>.
+function hbarsMeasure(id) {
+    const box = document.getElementById(id);
+    const bars = Array.from(box.querySelectorAll(".holaf-chart__hrow"));
+    const legend = box.querySelector(".holaf-chart__legend");
+    return {
+        id,
+        bars: bars.length,
+        fills: bars.map((b) => getComputedStyle(b).fill),
+        distinct: new Set(bars.map((b) => getComputedStyle(b).fill)).size,
+        legendInSvg: legend ? legend.closest("svg") !== null : null,
+        legendItems: legend ? legend.querySelectorAll(".holaf-chart__legend-item").length : 0,
+        legendVisible: legend ? legend.getBoundingClientRect().height > 0 : null,
+        legendSwatches: legend
+            ? Array.from(legend.querySelectorAll(".holaf-chart__legend-swatch")).map(
+                  (n) => getComputedStyle(n).backgroundColor
+              )
+            : [],
+    };
+}
+const hbarsReport = [hbarsMeasure("c10"), hbarsMeasure("c11"), hbarsMeasure("c18")];
+window.demoHbars = hbarsReport;
+
+const report = [
+    measure("AVANT  (sombre, fontPx absente)", document.getElementById("before-box"), { observer: null, version: "—" }),
+    measure("APRÈS  (sombre, fontPx = 11)", document.getElementById("after-box"), after),
+    measure("APRÈS  (clair,  fontPx = 11)", document.getElementById("light-box"), light),
+    measure("168 pts (sombre, fontPx = 11)", document.getElementById("c7"), dense),
+    measure("REPLI hex sur carte sombre", document.getElementById("plain-dark-box"), PLAIN[0]),
+    measure("REPLI hex sur carte blanche", document.getElementById("plain-white-box"), PLAIN[1]),
+];
+window.demoReport = report;
+document.getElementById("report").textContent = report
+    .map((r) =>
+        r.name +
+        "\n  largeur SVG       : " + r.svgWidth + " px" +
+        "\n  police (unités)   : " + r.units +
+        "\n  police (px réels) : " + r.px +
+        "\n  fill libellé      : " + r.fill +
+        "\n  fond de carte     : " + r.cardBg +
+        "\n  contraste         : " + r.contrast + ":1" +
+        "\n  libellés X        : " + r.labelsX +
+        "\n  ResizeObserver    : " + (r.observer ? "actif (conteneur)" : "inactif") +
+        "\n"
+    )
+    .join("\n");
+console.log(report);
+
+// Rapport 0.2.0 dans le <pre>.
+document.getElementById("report").textContent +=
+    "\n── 0.2.0 : camemberts / anneaux ──\n" +
+    visual
+        .map(
+            (v) =>
+                v.id +
+                " : " + v.arcs + " arc(s), " + v.distinctFills + " couleur(s) distincte(s)" +
+                "\n  somme des angles : " + v.angleSum + "°" +
+                "\n  rayons          : extérieur " + v.outer + ", intérieur " + v.inner +
+                "\n  pourcentages    : " + v.pctCount + " (min " + v.pctMinPx + " px réels)" +
+                "\n  total central   : " + v.total + (v.total ? " (" + v.totalPx + " px réels)" : "") +
+                "\n  légende         : " + v.legendItems + " item(s), hors <svg> = " + v.legendInSvg +
+                ", visible = " + v.legendVisible +
+                "\n"
+        )
+        .join("") +
+    "\n── 0.2.0 : hbars multicolores ──\n" +
+    hbarsReport
+        .map(
+            (h) =>
+                h.id + " : " + h.bars + " barre(s), " + h.distinct + " couleur(s) distincte(s)" +
+                "\n  fills           : " + h.fills.join(" | ") +
+                "\n  légende         : " + h.legendItems + " item(s), hors <svg> = " + h.legendInSvg +
+                ", visible = " + h.legendVisible +
+                "\n"
+        )
+        .join("");
+console.log(visual, hbarsReport);
+
+// ─── 0.5.0 : lignes enrichies + légende en colonne ────────────────────────────
+const MANY = Array.from({ length: 20 }, (_, i) => "outil-" + (i + 1));
+
+const curved = HolafCharts.lines(document.getElementById("c28host"), {
+    labels: HEURES.slice(0, 12),
+    series: [
+        {
+            name: "requêtes",
+            tone: "ok",
+            values: [4, 9, 7, 12, 18, 14, 22, 17, 25, 21, 28, 24],
+        },
+    ],
+    area: true,
+    points: true,
+    smooth: true,
+    unit: "appels",
+    fontSizePx: FONT_PX,
+    legend: { position: "right" },
+});
+
+const denseLines = HolafCharts.lines(document.getElementById("c29host"), {
+    labels: labels168,
+    series: [{ name: "appels", tone: "accent", values: values168 }],
+    area: 0.25,
+    points: true,
+    smooth: true,
+    unit: "appels",
+    fontSizePx: FONT_PX,
+    legend: { position: "right" },
+});
+
+const pieFew = HolafCharts.pie(document.getElementById("c30host"), {
+    labels: ["succès", "erreurs", "annulés", "timeout"],
+    values: [720, 180, 70, 30],
+    colors: ["ok", "danger", "warn", "accent"],
+    donut: true,
+    fontSizePx: FONT_PX,
+    legend: { position: "right" },
+});
+
+const pieMany = HolafCharts.pie(document.getElementById("c31host"), {
+    labels: MANY,
+    values: MANY.map((_, i) => 20 - i),
+    colors: MANY.map((_, i) => ["ok", "warn", "danger", "accent"][i % 4]),
+    fontSizePx: FONT_PX,
+    legend: { position: "right" },
+});
+
+const pieLeft = HolafCharts.pie(document.getElementById("c32host"), {
+    labels: ["succès", "erreurs", "annulés", "timeout"],
+    values: [720, 180, 70, 30],
+    colors: ["ok", "danger", "warn", "accent"],
+    fontSizePx: FONT_PX,
+    legend: { position: "left" },
+});
+
+// Mesures 0.5.0 — la preuve que la colonne est HORS du <svg>, que le <svg>
+// rétrécit, que la police reste à 11 px réels et qu'aucun défilement parasite
+// n'apparaît (le seul défilement attendu est CELUI de la colonne).
+function measureSide(id, chart) {
+    const round = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
+    const host = document.getElementById(id);
+    const svg = host.querySelector("svg");
+    const legend = host.querySelector(".holaf-chart__legend");
+    const label =
+        svg.querySelector(".holaf-chart__label--y") ||
+        svg.querySelector(".holaf-chart__pie-percent") ||
+        svg.querySelector("text");
+    const units = label ? Number(label.getAttribute("font-size")) : null;
+    // Taille RENDUE : unités × échelle horizontale du repère (getScreenCTM
+    // inclut le zoom éventuel de l'hôte) = pixels réels à l'écran.
+    const ctm = label && label.getScreenCTM ? label.getScreenCTM() : null;
+    const cs = getComputedStyle(host);
+    const lines = svg.querySelector(".holaf-chart__line");
+    return {
+        id,
+        version: chart.version,
+        conteneur: {
+            display: cs.display,
+            direction: cs.flexDirection,
+            classe: host.className,
+            largeur: round(host.getBoundingClientRect().width),
+            scrollWidth: host.scrollWidth,
+            clientWidth: host.clientWidth,
+            scrollHeight: host.scrollHeight,
+            clientHeight: host.clientHeight,
+            overflow: cs.overflow,
+            // Ordre réel des enfants : <svg> puis colonne (right / bottom) ou
+            // colonne puis <svg> (left / top).
+            ordre: Array.prototype.map
+                .call(host.children, (n) => n.tagName.toLowerCase())
+                .join(" → "),
+        },
+        svg: {
+            largeur: round(svg.getBoundingClientRect().width),
+            hauteur: round(svg.getBoundingClientRect().height),
+            retreci: svg.getBoundingClientRect().width < host.getBoundingClientRect().width,
+        },
+        legende: legend
+            ? {
+                  horsSvg: legend.closest("svg") === null && legend.parentNode === host,
+                  position: legend.getAttribute("data-position"),
+                  largeur: round(legend.getBoundingClientRect().width),
+                  enColonne: getComputedStyle(legend).flexDirection === "column",
+                  items: legend.querySelectorAll(".holaf-chart__legend-item").length,
+                  overflowY: getComputedStyle(legend).overflowY,
+                  defile: legend.scrollHeight > legend.clientHeight + 1,
+                  scrollHeight: legend.scrollHeight,
+                  clientHeight: legend.clientHeight,
+              }
+            : null,
+        police: {
+            unites: units,
+            pxReels: ctm ? round(units * ctm.a) : null,
+            largeurConversion: chart.spec.renderedWidth,
+        },
+        lignes: {
+            aires: svg.querySelectorAll(".holaf-chart__line-area").length,
+            marqueurs: svg.querySelectorAll(".holaf-chart__point").length,
+            commandes: lines ? (lines.getAttribute("d").match(/[A-Za-z]/g) || []).join("") : null,
+            rendus: chart.renderCount,
+        },
+    };
+}
+
+// Les verbes SVG sont résumés (« M + 167 C ») : une chaîne de 168 « C » d'un
+// seul tenant débordait la colonne du <pre> (défilement horizontal de la page).
+function verbsSummary(verbs) {
+    if (!verbs) return "—";
+    const counts = {};
+    for (const ch of verbs) counts[ch] = (counts[ch] || 0) + 1;
+    return Object.keys(counts)
+        .map((k) => (counts[k] === 1 ? k : counts[k] + " " + k))
+        .join(" + ");
+}
+
+const sideReport = [
+    measureSide("c28host", curved),
+    measureSide("c29host", denseLines),
+    measureSide("c30host", pieFew),
+    measureSide("c31host", pieMany),
+    measureSide("c32host", pieLeft),
+];
+window.demoSide = sideReport;
+document.getElementById("report-050").textContent =
+    "── 0.5.0 : légende en colonne + lignes enrichies ──\n" +
+    sideReport
+        .map(
+            (r) =>
+                r.id + " (" + r.version + ")" +
+                "\n  conteneur : " + r.conteneur.display + " / " + r.conteneur.direction +
+                " [" + r.conteneur.classe + "], largeur " + r.conteneur.largeur + " px" +
+                "\n  ordre DOM  : " + r.conteneur.ordre +
+                "\n  <svg>      : " + r.svg.largeur + " × " + r.svg.hauteur +
+                " px, rétréci = " + r.svg.retreci +
+                "\n  légende    : " + r.legende.items + " item(s), hors <svg> = " + r.legende.horsSvg +
+                ", colonne = " + r.legende.enColonne + ", position = " + r.legende.position +
+                "\n               largeur " + r.legende.largeur + " px, overflow-y = " + r.legende.overflowY +
+                ", défile = " + r.legende.defile +
+                " (" + r.legende.scrollHeight + " > " + r.legende.clientHeight + ")" +
+                "\n  police     : " + r.police.unites + " unités × " +
+                (r.police.pxReels !== null ? r.police.pxReels : "?") + " px réels" +
+                " (largeur de conversion " + r.police.largeurConversion + " px)" +
+                "\n  lignes     : " + r.lignes.aires + " aire(s), " + r.lignes.marqueurs +
+                " marqueur(s), commandes " + verbsSummary(r.lignes.commandes) +
+                ", rendus " + r.lignes.rendus +
+                "\n  débordement: scrollWidth " + r.conteneur.scrollWidth + " vs clientWidth " +
+                r.conteneur.clientWidth + ", scrollHeight " + r.conteneur.scrollHeight +
+                " vs clientHeight " + r.conteneur.clientHeight +
+                "\n"
+        )
+        .join("");
+console.log(sideReport);
 </script>
 </body>
 </html>
