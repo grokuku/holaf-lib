@@ -56,7 +56,6 @@ aucune pour les 11** — zéro import, zéro `require` (vérifié sur `js/chat/*
 
 | Clé manifest | Fichier | Ver. | Cat. | Rôle en une phrase | Ne fait pas |
 | --- | --- | --- | --- | --- | --- |
-| `chatmessage` | `js/chat/holaf-chat-message.js` | 0.1.0 | logic | Modèle `ChatMessage` à blocs chronologiques + opérations pures (création, append, delta de streaming, seal, dédup, insert/remove, journées, `reduceMessages`). | Aucun rendu, aucun markdown, aucun timer, aucune persistance, aucun réseau ; n'interprète jamais `kind`/`meta`. |
 | `chatturn` | `js/chat/holaf-chat-turn.js` | 0.1.0 | logic | Machine à états d'**un** tour (`idle/streaming/stalled/retrying/aborted/error/settled`), `AbortController`, watchdog d'inactivité, phases, libellé « Retry 2/4 », `computeRetryModel`, `estimateTokens`. | Ne connaît aucun message, aucun `fetch`, aucun DOM ; ne décide pas de réessayer. |
 | `chatmarkdown` | `js/chat/holaf-chat-markdown.js` | 0.1.0 | logic | Parseur markdown **incrémental** (`createBlockParser().push()` / `flush()`) + rendu HTML **string** sûr, en parité de rendu avec Blobby. | Aucun `document`, aucune feuille (styles inline), aucune coloration syntaxique, pas de listes imbriquées, pas de HTML brut ; `autolink` et `images` désactivés par défaut. |
 | `chatscroll` | `js/chat/holaf-chat-scroll.js` | 0.1.0 | component | Épinglage du bas d'un fil + bouton « aller en bas » ; décision pure de décrochage (`growth`/`scroll`/`intent`) et contrôleur DOM. | Ne connaît ni messages ni transport ; ne décroche jamais sur une croissance de contenu, seulement sur un geste utilisateur prouvé. |
@@ -66,17 +65,18 @@ aucune pour les 11** — zéro import, zéro `require` (vérifié sur `js/chat/*
 | `statusline` | `js/chat/holaf-chat-statusline.js` | 0.1.0 | component | Barre d'activité : points animés + libellé live (`role=status`) + slot compteur libre, libellés **paramétrés** (`executing{count}`, `toolRunning{name}`) et `sendButtonState`. | Aucune machine à états, aucun compteur de tokens, aucune publication de fenêtre ; ne masque jamais la barre (`style.display` intouché) ; **n'injecte pas sa feuille** (voir §5). |
 | `error` | `js/chat/holaf-chat-error.js` | 0.1.0 | logic | Erreurs de chat : codes canoniques (`stream_idle`, `stream_network`, `http_error`, `llm_error`, `turn_aborted`, `unknown`) + alias, description typée (`describeError`), carte en HTML string **entièrement échappée**. | Aucun DOM requis, **aucun écouteur posé** ; bouton d'action inactif par défaut ; ne décide pas de la reprise (verdict `retryable` seulement). |
 | `chatcomposer` | `js/chat/holaf-chat-composer.js` | 0.1.0 | component | Zone de saisie : textarea auto-redimensionnée, bouton unique ➤/⏹, tray de pièces jointes (statut uploading/done/error, plafonds) + contrat clavier pur `resolveSubmitKey` (Entrée/Maj+Entrée/IME/AltGr). | Ne transporte **rien** (sans `uploadFile`, la sélection reste locale), n'envoie aucun message, n'affiche aucune bulle ; aucune clé i18n. |
+| `chatactions` | `js/chat/holaf-chat-actions.js` | 0.1.0 | component | Actions par message : cœur pur `availableActions(message, opts)` → `{id, enabled, reason}` (rôle, tour actif, erreur, identifiant stable), réactions et `menuPlacement` **repris de Yuki**, barre DOM + menu ancré (clavier complet), `copyMessage`. | Aucun effet métier : citer/réessayer/réagir sont **délégués** (`onAction`) ; aucune classe imposée, CSS scopé désactivable ; **aucune action inventée** (sans identifiant, `retry`/`react` sont désactivés avec raison). |
 | `chatblock` | `js/chat/holaf-chat-block.js` | 0.1.0 | component | Blocs non textuels : `createImageBlock`, `createFileBlock`, `createAckBlock`, `createScreenshotBlock` + `categorizeAttachment`/`formatBytes`. | Aucune **visionneuse** (l'hôte branche `onOpen`), aucun téléchargement réel, aucun upload, aucun `innerHTML` (tout en `textContent`). |
 
 Remarques transverses vérifiées :
 
-- **Nommage des clés incohérent** : 8 clés portent le préfixe `chat`
-  (`chatmessage`, `chatturn`, `chatmarkdown`, `chatscroll`, `chatcontextbar`,
+- **Nommage des clés incohérent** : 7 clés portent le préfixe `chat`
+  (`chatturn`, `chatmarkdown`, `chatscroll`, `chatcontextbar`,
   `chatdiscussions`, `chatcomposer`, `chatblock`), 3 n'en ont pas (`toolchip`,
   `statusline`, `error`) alors que leurs fichiers sont bien dans `js/chat/`.
   Aucune clé ne contient de tiret (règle D2 de `docs/spec-chat/00-decisions.md`).
 - **Noms globaux** (exposition `<script>` classique, gardée par
-  `typeof window !== "undefined"`) : `HolafChatMessage`, `HolafChatTurn`,
+  `typeof window !== "undefined"`) : `HolafChatTurn`,
   `HolafChatMarkdown`, `HolafChatScroll`, `HolafChatContextBar`,
   **`HolafDiscussions`** (seule sans préfixe `Chat`), `HolafChatToolChip`,
   `HolafChatStatusLine`, `HolafChatError`, `HolafChatComposer`,
@@ -84,10 +84,10 @@ Remarques transverses vérifiées :
 - **Feuille de style** : 4 briques en injectent une (`chatscroll`,
   `chatdiscussions`, `chatcomposer`, `chatblock`, toutes avec `injectStyles` +
   `nonce`) ; 2 n'exposent que `getCss()`/`ensureCss()` à l'appel de l'hôte
-  (`statusline`, `error`) ; 5 n'ont aucune feuille (`chatmessage`, `chatturn`,
+  (`statusline`, `error`) ; 4 n'ont aucune feuille (`chatturn`,
   `chatmarkdown` — styles inline —, `chatcontextbar`, `toolchip`).
 - **Tests** : une suite Vitest par brique dans `tests/holaf-chat-*.test.js` (et
-  `tests/holaf-discussions.test.js` pour `chatdiscussions`) — soit 11 suites
+  `tests/holaf-discussions.test.js` pour `chatdiscussions`) — soit 10 suites
   unitaires, aucune intégration croisée (voir §5).
 
 ---
@@ -102,6 +102,16 @@ relèvent plus du « prévu » :
 | **Appels d'outils groupés `×N`** | **les trois chats** : Blobby (`js/blobby_companion.js`, en flux), Yuki (`public/ui/tool-chip.js`, en flux), Pi-Web (`frontend/src/utils/tool-call-groups.ts`, au rendu) | `toolchip` 0.2.0 (cœur `canMerge`/`mergeCalls` + `applyChipMerged`) |
 | **Carte d'erreur typée** | Blobby (`renderErrorCard`) et Yuki (`error-card.js`, décision `describeError` + DOM maison) — **pas** Pi-Web (refus, §4 bis) | `error` 0.1.0 |
 | **Relance d'un tour** | Blobby (bouton de la carte, panneau) et Yuki (`retryLastTurn` → `navigateTree`) ; Pi-Web a son propre retry React (`RetryBanner` + `ProviderErrorCard`, hors brique) | hôte (D12) + `error` pour `retryable` |
+
+**Post-snapshot (ce lot)** : la brique **`chatactions` 0.1.0** entre dans la
+famille, et la brique **`chatmessage` 0.1.0** en est **supprimée** (décision
+utilisateur : aucun consommateur dans les trois hôtes ; son modèle de référence
+vit dans Pi-Web `DisplayMessage`/`day-separator`). Les compteurs « 11 » du
+relevé du 14/12 (matrice d'adoption, ratios par hôte, nombre de suites de
+tests) ne sont **pas** réécrits. `chatactions` n'est adoptée par **aucun**
+hôte à ce jour — Blobby ne peut pas l'afficher dans le fil sans changer le HTML
+publié au miroir (persistance `{role, text: innerHTML}`), donc elle est livrée
+seule, en réserve.
 
 **Décision d'architecture à retenir** : la relance de Yuki **ne renvoie pas** le
 message — elle revient en arrière par l'API publique du SDK
@@ -119,7 +129,6 @@ usage réel dans le code de chaque hôte.
 
 | Brique | Pi-Web | Yuki | Blobby (ComfyUI-AI-Helper) |
 | --- | --- | --- | --- |
-| `chatmessage` | non — **refusé** (§4 bis : garder `DisplayMessage` + `pi-events.ts`) | non | non — **aucun consommateur connu** (aucune occurrence hors `holaf-lib`, réserve D6) |
 | `chatturn` | non | non | **oui** — `js/blobby_companion.js` (cycle de vie du tour, `autoAbortOnIdle: false`) |
 | `chatmarkdown` | non — **refusé** (§4 bis : React garde son rendu markdown, mieux testé) | non (garde `public/ui/markdown.js`) | **oui** — `js/blobby_companion.js` (rendu des bulles) |
 | `chatscroll` | non (garde `frontend/src/utils/chat-scroll.ts`) | non (garde `public/ui/scroll-button.js`) | **oui** — `js/blobby_companion.js` |
@@ -135,7 +144,7 @@ Versions vendorisées de la famille (comptées dans les manifestes locaux le 14/
 
 | Hôte | Briques vendorisées (total) | Dont famille chat | Versions |
 | --- | --- | --- | --- |
-| Blobby (`ComfyUI-AI-Helper/js/vendor/holaf/`, fichiers à plat) | **22** | **10 / 11** (toutes sauf `chatmessage`) | conformes au manifeste central, `toolchip` 0.2.0 inclus |
+| Blobby (`ComfyUI-AI-Helper/js/vendor/holaf/`, fichiers à plat) | **22** | **10 / 11** (toutes sauf `chatmessage`, depuis supprimée de la bibliothèque) | conformes au manifeste central, `toolchip` 0.2.0 inclus |
 | Yuki (`public/ui/vendor/holaf/`) | **6** (`fetch`, `modal`, `tokens`, `icons`, `toolchip`, `error`) | **2 / 11** (`toolchip`, `error`) | `toolchip` 0.2.0, `error` 0.1.0 |
 | Pi-Web (`frontend/src/vendor/holaf/`) | **6** (`viewport`, `toast`, `icons`, `tokens`, `charts`, `toolchip`) | **1 / 11** (`toolchip`, cœur pur) | `toolchip` 0.2.0 |
 
@@ -151,8 +160,7 @@ Lecture de la matrice :
 - **Pi-Web consomme la famille par le cœur uniquement** : `toolchip` (règles de
   fusion et libellé court) sans en instancier la pastille. Elle est aussi la
   **source** de plusieurs logiques portées dans les briques
-  (`day-separator.ts` → `chatmessage`, `retry-banner.ts` → `chatturn`,
-  `activity-label.ts`, `context-usage.ts`, `chat-scroll.ts`) et garde ses
+  (`retry-banner.ts` → `chatturn`, `activity-label.ts`, `context-usage.ts`, `chat-scroll.ts`) et garde ses
   utilitaires maison + leurs tests : les autres briques ont été **évaluées puis
   refusées** (§4 bis), pas oubliées.
 - Hors famille chat, Pi-Web et Yuki restent en retard sur d'autres briques
@@ -169,11 +177,11 @@ décisions prises depuis, constatées dans le code et les hôtes.
 | # | Décision | Portée |
 | --- | --- | --- |
 | D1 | **Les libellés par défaut du code sont en ANGLAIS**, injectables par l'hôte ; **aucune clé i18n n'entre dans une brique**. Un libellé absent, vide ou qui lève retombe sur l'anglais. | les 11 briques |
-| D2 | **Clés de manifeste sans tiret** (`chatmessage`, `toolchip`…). | manifeste |
-| D3 | **`reduceMessages` reste dans l'API publique** même sans consommateur. | `chatmessage` |
+| D2 | **Clés de manifeste sans tiret** (`chatturn`, `toolchip`…). | manifeste |
+| D3 | ~~**`reduceMessages` reste dans l'API publique** même sans consommateur~~ → **CADUQUE** : la brique `chatmessage` a été supprimée (aucun consommateur dans les trois hôtes). | `chatmessage` (supprimée) |
 | D4 | **Documentation en français** (README + `docs/`) ; seuls les libellés par défaut du code sont en anglais. | dépôt |
 | D5 | ~~V1 = socle uniquement, aucune intégration dans un hôte~~ → **CADUQUE** : Blobby consomme 10 des 11 briques. | historique |
-| D6 | **`chatmessage` reste en RÉSERVE, sans consommateur** : c'est le modèle de données de référence (portage strict de Pi-Web `DisplayMessage`/`day-separator`), pas une brique en service. Ne pas la supprimer, ne pas la brancher par défaut. | `chatmessage` |
+| D6 | ~~**`chatmessage` reste en RÉSERVE, sans consommateur**~~ → **CADUQUE** : la brique `chatmessage` a été **supprimée** (décision utilisateur ; confirmé sans consommateur chez Blobby, Yuki et Pi-Web). Le modèle de données de référence (portage strict de Pi-Web `DisplayMessage`/`day-separator`) vit désormais uniquement côté Pi-Web. | `chatmessage` (supprimée) |
 | D7 | **Le watchdog d'inactivité reste dans l'HÔTE** (Blobby : `_blobbyLlmStream`), pas dans la brique : `autoAbortOnIdle: false`. Trois raisons documentées dans `blobby_companion.js` : (1) c'est lui qui distingue un **abandon utilisateur** (`turn_aborted`) d'un **silence** (`stream_idle`) et qui porte le message ; (2) il est réarmé par **chaque octet** reçu (keepalives), alors que la brique ne voit que les deltas de **contenu** (elle signalerait un faux `stalled`) ; (3) son câblage est un contrat de non-régression figé par un test d'hôte. La brique garde son watchdog **pour l'affichage seul** ; l'hôte ne rend jamais l'événement `stalled`. | `chatturn` |
 | D8 | **Le mode DOM de `toolchip` (0.2.0) doit produire le même HTML que l'ancien rendu de l'hôte** : `span` d'icône **vide** (le glyphe vient du CSS), `span` de libellé dont le `textContent` vaut exactement `chipText(...)`, `div` de détail créé au premier dépliage seulement, classe de chaque rôle **injectée** (défauts neutres `holaf-tool-chip__*`), aucun style imposé. | `toolchip` |
 | D9 | **Les images du markdown restent désactivées par défaut** (`images: false`), comme `autolink` : Blobby ne les rendait pas, les activer changerait son rendu en silence. Divergences assumées listées dans `docs/spec-chat/00-decisions.md` §5. | `chatmarkdown` |
@@ -192,7 +200,7 @@ Ces lignes existent pour qu'un refus ne soit pas rediscuté dans six mois comme
 un oubli. Chaque refus est **écrit dans le code de l'hôte** qui l'a pris ; le
 « pourquoi » ci-dessous en est le résumé.
 
-### Pi-Web (`frontend/src`) — 6 briques refusées
+### Pi-Web (`frontend/src`) — 5 briques refusées
 
 Règle générale : Pi-Web rend en **React** et classifie du **texte brut de
 fournisseur** ; une brique qui rend une chaîne HTML ou normalise un **code
@@ -205,7 +213,6 @@ efforts vont au cœur pur, pas au rendu.
 | `chatmarkdown` | **refusée** | Pi-Web rend le markdown avec `react-markdown` + `remark-gfm` + coloration Prism, dans le composant partagé `MarkdownContent` (chat **et** explorateur de fichiers), avec chargement d'images différé par politique de sécurité. La brique produit du **HTML string** (donc `dangerouslySetInnerHTML` sur du contenu de modèle) et n'a ni tableaux GFM complets, ni coloration : deux rendus divergents à maintenir. |
 | `chatcomposer` | **refusée** | Le composer React est un composant **contrôlé** dont le contrat clavier (Entrée/Maj+Entrée, IME, AltGr), les brouillons et l'état d'envoi sont testés côté React ; la brique construit et possède son `textarea` DOM (auto-resize, tray de pièces jointes) : l'adopter reviendrait à réécrire le composer autour d'un nœud DOM étranger. |
 | `chatblock` | **refusée** | Les pièces jointes du fil sont des composants React (aperçu, ouverture par `onOpen`, i18n) alors que la brique crée des blocs DOM en `textContent` : aucun gain, deux vocabulaires de classes. |
-| `chatmessage` | **refusée** (et par ailleurs **sans consommateur**, D6) | Adopter le modèle `{role, parts[]}` imposerait de changer la forme du fil **et** du flux SSE (`pi-events.ts` → `DisplayMessage`, réducteur testé). Rester la **référence** de la logique (`day-separator`) n'exige pas de l'instancier. |
 | `statusline` | **refusée** | La barre d'activité est pilotée par des événements d'outils côté React (`activity-label.ts`) ; la brique crée des points animés DOM, impose son cycle de vie et — piège connu — **n'injecte jamais sa feuille** (voir §5). |
 
 Rappel : `toolchip` n'est **pas** refusée — Pi-Web en consomme le **cœur pur**
@@ -250,9 +257,9 @@ Liste honnête, priorisée. Rien ici n'est un engagement de date.
    Yuki — repartent de l'hôte, pas de la machine à états) : la fonctionnalité
    n'est validée par aucun usage réel. Elle ne doit pas être présentée comme
    acquise.
-5. **`chatmessage` n'a toujours AUCUN consommateur** (ni Blobby, ni Yuki, ni
-   Pi-Web) : brique en réserve (D6), à garder telle quelle tant qu'aucun hôte
-   n'en a besoin.
+5. ~~**`chatmessage` n'a toujours AUCUN consommateur** (ni Blobby, ni Yuki, ni
+   Pi-Web)~~ → **FAIT** : brique **supprimée** de la bibliothèque (décision
+   utilisateur ; la référence de modèle reste Pi-Web `DisplayMessage`).
 
 ### P2 — Cohérence interne de la famille
 
@@ -286,7 +293,7 @@ Liste honnête, priorisée. Rien ici n'est un engagement de date.
     chantier n'est pas clos pour autant — les utilitaires maison
     (`day-separator`, `retry-banner`, `activity-label`, `context-usage`,
     `chat-scroll`) restent la source de plusieurs logiques portées dans la
-    famille (`chatmessage`, `chatturn`). Tant qu'ils vivent en double, une
+    famille (`chatturn`). Tant qu'ils vivent en double, une
     correction de sémantique doit être faite **deux fois**.
 11. **Yuki a adopté `toolchip` et `error`** ; elle porte encore les équivalents
     locaux de 4 briques (`markdown.js`, `scroll-button.js`, `*-block.js`,
@@ -306,8 +313,8 @@ Liste honnête, priorisée. Rien ici n'est un engagement de date.
     manifeste casse les manifestes locaux).
 14. **Documentation du dépôt en retard** : le tableau de `holaf-lib/README.md`
     annonce « 15 briques au total » et n'énumère ni `charts` ni aucune brique
-    chat ; `docs/spec-chat/` ne couvre que 3 briques (00-decisions,
-    01-chat-message, 02-chat-turn, 03-chat-markdown), pas les 8 autres.
+    chat ; `docs/spec-chat/` ne couvre que 2 briques (02-chat-turn,
+    03-chat-markdown), pas les 9 autres.
 
 ---
 
@@ -370,7 +377,8 @@ Conventions effectivement suivies par les 11 briques (vérifiées sur le code) :
   API détaillée de chaque brique.
 - `docs/spec-chat/00-decisions.md` — décisions d'origine (D1-D5) et divergences
   assumées de `chatmarkdown`.
-- `docs/spec-chat/01-holaf-chat-message.md`, `02-holaf-chat-turn.md`,
-  `03-holaf-chat-markdown.md` — specs des trois briques du socle initial.
+- `docs/spec-chat/02-holaf-chat-turn.md`,
+  `03-holaf-chat-markdown.md` — specs de deux briques du socle initial
+  (`01-holaf-chat-message.md` a été supprimée avec la brique).
 - `docs/chat-bricks-status.md` — journal de la session de nuit et point de
   reprise.

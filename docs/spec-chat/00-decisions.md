@@ -1,8 +1,9 @@
 # Socle chat holaf-lib — décisions et périmètre
 
 Statut : **tranché**, implémenté en v0.1.0 (2024).
-Périmètre : trois briques **pures** du socle chat + leurs tests, docs et
+Périmètre : briques **pures** du socle chat + leurs tests, docs et
 entrées de manifeste. **Aucune intégration** dans un hôte à ce stade.
+(Mise à jour : la brique `chatmessage` a depuis été **supprimée** — D3 caduque.)
 
 ---
 
@@ -11,8 +12,8 @@ entrées de manifeste. **Aucune intégration** dans un hôte à ce stade.
 | # | Décision |
 | --- | --- |
 | D1 | Les **libellés par défaut du code sont en ANGLAIS** (« une bascule multilingue viendra plus tard »). Les libellés restent **injectables** par l'hôte ; **aucune clé i18n interne**. |
-| D2 | **Clés de manifeste sans tiret**, par cohérence avec les clés existantes (`imageeditor`, `virtualgrid`) : `chatmessage`, `chatturn`, `chatmarkdown`. |
-| D3 | `reduceMessages` est **conservé** dans l'API publique, même sans utilisateur en v1. |
+| D2 | **Clés de manifeste sans tiret**, par cohérence avec les clés existantes (`imageeditor`, `virtualgrid`) : `chatturn`, `chatmarkdown`. |
+| D3 | ~~`reduceMessages` est **conservé** dans l'API publique, même sans utilisateur en v1~~ → **CADUQUE** : la brique `chatmessage` a été **supprimée** (aucun consommateur dans les trois hôtes ; décision utilisateur). |
 | D4 | **Documentation en FRANÇAIS** (README + ce dossier) ; seuls les libellés par défaut du code sont en anglais. |
 | D5 | **V1 = socle uniquement** : aucune intégration dans Blobby, Pi-Web ou Yuki. |
 
@@ -47,14 +48,15 @@ entrées de manifeste. **Aucune intégration** dans un hôte à ce stade.
 | `Pi-Web/frontend/src/utils/retry-banner.ts` | `computeRetryModel` (numérotation des reprises, seconde restantes) |
 | `Pi-Web/frontend/src/utils/day-separator.ts` | `dayKey`, `groupByDay`, `daySeparatorIndices`, `formatDayLabel` (portage strict) |
 | `Pi-Web/frontend/src/utils/activity-label.ts`, `context-usage.ts`, `chat-cache.ts` | vocabulaire d'activité (thinking / generating / tool / routing) et notions de bulle en cours |
-| `Pi-Web/frontend/src/types.ts` (`DisplayMessage`, `AssistantBlock`) | forme du `ChatMessage` à **blocs chronologiques** + `kind` d'hôte |
+| `Pi-Web/frontend/src/types.ts` (`DisplayMessage`, `AssistantBlock`) | forme du modèle de message à **blocs chronologiques** + `kind` d'hôte (référence Pi-Web depuis la suppression de `chatmessage`) |
 
 ---
 
-## 4. Répartition des trois briques
+## 4. Répartition des briques du socle
+
+(`chatmessage`, troisième brique d'origine, a été supprimée — D3 caduque.)
 
 ```
-HolafChatMessage   données   : modèle + opérations pures (aucun rendu, aucun temps)
 HolafChatTurn      temps     : machine à états d'un tour (aucune donnée, aucun DOM)
 HolafChatMarkdown  texte     : parseur incrémental + rendu HTML STRING (aucune donnée, aucun temps)
 ```

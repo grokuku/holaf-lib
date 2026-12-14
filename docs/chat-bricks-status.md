@@ -39,7 +39,7 @@ modifié, aucune suite de tests lancée.
 | `statusline` | La description annonçait « n'injecte la feuille que si demandé (`injectStyles`/`configure`) ». **Faux** : `createStatusLine` n'injecte **jamais** ; seul un `ensureCss(doc, nonce, classNames)` de l'hôte injecte, et le drapeau `injectStyles` de `configure()` est écrit sans être lu. Elle citait aussi `sendButtonState(active)` alors que la signature est `sendButtonState(active, labels)`. | Description réécrite sur le comportement réel (`0.1.0` inchangée). |
 | `chatscroll` | Phrase cassée : « seuils seuil d'apparition 80 px ». | « seuils : apparition du bouton 80 px / proximité 48 px / geste 12 px ». |
 
-Les 9 autres descriptions (`chatmessage`, `chatturn`, `chatmarkdown`,
+Les 8 autres descriptions (`chatturn`, `chatmarkdown`,
 `chatcontextbar`, `chatdiscussions`, `toolchip`, `error`, `chatcomposer`,
 `chatblock`) ont été relues et sont exactes après les évolutions (le passage de
 `toolchip` en 0.2.0 y est bien décrit : arbre interne, état de pliage, classes
@@ -218,7 +218,9 @@ n'extrait ni statut HTTP, ni `ref`, ni rédaction des secrets, ni troncature du
 détail ; (3) `describeError` rend des chaînes **anglaises** là où
 `ProviderErrorCard` consomme des **clés i18n** + 4 arguments. Refus structurels
 également documentés : `chatmarkdown`, `chatcomposer`, `chatblock`,
-`chatmessage`, `statusline` (React garde son rendu ; doublons mieux testés).
+`statusline` (React garde son rendu ; doublons mieux testés). La sixième
+(« `chatmessage` ») est depuis **supprimée** de la bibliothèque (décision
+utilisateur : aucun consommateur dans les trois hôtes).
 
 **Décision d'architecture à retenir** : le retry de Yuki passe par
 `navigateTree` **exprès**. Renvoyer un `message` aurait dupliqué l'entrée
@@ -232,13 +234,15 @@ du présent journal :
 
 | Hôte | Briques vendorisées | Dont famille chat | Écart avec ce que disait la doc |
 | --- | --- | --- | --- |
-| Blobby (`ComfyUI-AI-Helper/js/vendor/holaf/`) | **22** | **10 / 11** (`chatmessage` absente) | conforme (§ 1, chantier 4) |
+| Blobby (`ComfyUI-AI-Helper/js/vendor/holaf/`) | **22** | **10 / 11** (`chatmessage` absente — brique supprimée depuis de la bibliothèque) | conforme (§ 1, chantier 4) |
 | Yuki (`public/ui/vendor/holaf/`) | **6** (`fetch`, `modal`, `tokens`, `icons`, `toolchip`, `error`) | **2 / 11** | la doc annonçait « 5 briques, 1/11 (`toolchip`) » : `error` 0.1.0 manquait |
 | Pi-Web (`frontend/src/vendor/holaf/`) | **6** (`viewport`, `toast`, `icons`, `tokens`, `charts`, `toolchip`) | **1 / 11** (`toolchip`, cœur pur) | la doc annonçait « 5 briques, 0/11 » : `toolchip` 0.2.0 manquait |
 
 ### 6.3 Reste à faire, actualisé
 
-Retiré de la liste (fait) : « Yuki n'a pas de retry / de carte d'erreur ».
+Retiré de la liste (fait) : « Yuki n'a pas de retry / de carte d'erreur » ;
+« `chatmessage` n'a aucun consommateur » — la brique a été **supprimée** de la
+bibliothèque (décision utilisateur).
 Conservé, par ordre de valeur :
 
 1. **Blobby n'envoie pas les images jointes au LLM** (une ligne de texte
@@ -249,11 +253,10 @@ Conservé, par ordre de valeur :
    (`retryStart` testé unitairement, jamais appelé) — les deux relances réelles
    repartent de l'hôte.
 4. **`chatblock` n'a qu'un consommateur partiel** (Blobby, 2 blocs sur 4).
-5. **`chatmessage` n'a toujours aucun consommateur** (réserve D6).
-6. **Pi-Web ne voit pas ses sessions passées au format brique** : ses
+5. **Pi-Web ne voit pas ses sessions passées au format brique** : ses
    utilitaires maison (`day-separator`, `retry-banner`, `activity-label`,
    `context-usage`, `chat-scroll`) doublonnent encore des logiques portées.
-7. **Dette `.d.ts` de Pi-Web** (traitée en parallèle de cette entrée) : les
+6. **Dette `.d.ts` de Pi-Web** (traitée en parallèle de cette entrée) : les
    déclarations TypeScript des briques vendorisées sont écrites à la main et
    n'étaient couvertes par aucune empreinte. Pi-Web ajoute
    `frontend/src/vendor/holaf/holaf-types.json` (version dont le `.d.ts` reflète
@@ -263,10 +266,10 @@ Conservé, par ordre de valeur :
    échouer le check** avec « VÉRIFIER LES TYPES ». Génération jamais
    automatique : `node scripts/generate-holaf-checksums.mjs --accept-types`,
    après relecture.
-8. **Clés sans préfixe `chat`** (`toolchip`, `statusline`, `error`) : à trancher
+7. **Clés sans préfixe `chat`** (`toolchip`, `statusline`, `error`) : à trancher
    avant qu'un autre hôte ne s'y pinne. Note : **trois** hôtes y sont
    désormais pinnés — le renommage coûte donc plus cher qu'hier.
-9. **`holaf-lib/README.md` toujours en retard** (« 15 briques », ni `charts` ni
+8. **`holaf-lib/README.md` toujours en retard** (« 15 briques », ni `charts` ni
    brique chat) : signalé depuis la session de nuit, toujours non modifié.
 
 ### 6.4 Tests
