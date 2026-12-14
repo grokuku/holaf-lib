@@ -193,3 +193,93 @@ Aucun fichier n'a été commité, aucun `checkout`/`stash`/`reset`/`restore`/
    apparaître une seule fois, le message doit partir, et le rechargement doit
    perdre les images (pas les messages texte).
 
+
+---
+
+## 6. Entrée du 14/12 — les trois hôtes ont adopté `×N`, la carte d'erreur et le retry
+
+Session de mise à jour **documentaire** (voir § 6.5 pour ce qui n'a pas été
+touché). Aucun fichier de brique ni le manifeste central n'est modifié.
+
+### 6.1 Ce qui est désormais INTÉGRÉ (et n'est plus « prévu »)
+
+| Fonction | Hôte | Où, exactement |
+| --- | --- | --- |
+| Appels d'outils groupés **`×N`** | **les trois** | Blobby `js/blobby_companion.js` (en flux), Yuki `public/ui/tool-chip.js` (en flux), Pi-Web `frontend/src/utils/tool-call-groups.ts` (**au rendu**) — même brique `toolchip` 0.2.0, deux moments d'application (D13) |
+| **Carte d'erreur typée** | Blobby + Yuki | Blobby : `renderErrorCard` ; Yuki : `public/ui/error-card.js`, qui consomme **la décision** de la brique (`describeError` : code, `kind`, `retryable`) et garde son DOM et ses libellés français |
+| **Relance d'un tour** | Blobby + Yuki | Blobby : `_blobbyRetryLastTurn` (panneau) ; Yuki : `retryLastTurn` → `session.navigateTree` (D14) |
+
+**Pi-Web a ÉVALUÉ ET REFUSÉ `error`** — décision écrite dans
+`frontend/src/utils/llm-errors.ts` et synthétisée dans
+`docs/chat-bricks.md` § 4 bis. Résumé : (1) la brique normalise un **code
+canonique** qu'aucun producteur Pi-Web n'émet, Pi-Web classifie le **texte brut**
+du fournisseur ; (2) `http_error` recouvrirait six `LlmErrorKind` et la brique
+n'extrait ni statut HTTP, ni `ref`, ni rédaction des secrets, ni troncature du
+détail ; (3) `describeError` rend des chaînes **anglaises** là où
+`ProviderErrorCard` consomme des **clés i18n** + 4 arguments. Refus structurels
+également documentés : `chatmarkdown`, `chatcomposer`, `chatblock`,
+`chatmessage`, `statusline` (React garde son rendu ; doublons mieux testés).
+
+**Décision d'architecture à retenir** : le retry de Yuki passe par
+`navigateTree` **exprès**. Renvoyer un `message` aurait dupliqué l'entrée
+utilisateur dans le transcript **et** dans le JSONL de session (donc dans le
+contexte du modèle) et, pendant un tour, aurait été injecté comme consigne.
+
+### 6.2 Chiffres VÉRIFIÉS dans les manifestes locaux (et écarts trouvés)
+
+Recomptés le 14/12 dans les trois `holaf-manifest.json` — et **non** recopiés
+du présent journal :
+
+| Hôte | Briques vendorisées | Dont famille chat | Écart avec ce que disait la doc |
+| --- | --- | --- | --- |
+| Blobby (`ComfyUI-AI-Helper/js/vendor/holaf/`) | **22** | **10 / 11** (`chatmessage` absente) | conforme (§ 1, chantier 4) |
+| Yuki (`public/ui/vendor/holaf/`) | **6** (`fetch`, `modal`, `tokens`, `icons`, `toolchip`, `error`) | **2 / 11** | la doc annonçait « 5 briques, 1/11 (`toolchip`) » : `error` 0.1.0 manquait |
+| Pi-Web (`frontend/src/vendor/holaf/`) | **6** (`viewport`, `toast`, `icons`, `tokens`, `charts`, `toolchip`) | **1 / 11** (`toolchip`, cœur pur) | la doc annonçait « 5 briques, 0/11 » : `toolchip` 0.2.0 manquait |
+
+### 6.3 Reste à faire, actualisé
+
+Retiré de la liste (fait) : « Yuki n'a pas de retry / de carte d'erreur ».
+Conservé, par ordre de valeur :
+
+1. **Blobby n'envoie pas les images jointes au LLM** (une ligne de texte
+   seulement) — décision produit à prendre.
+2. **La popup miroir de Blobby ne peut pas relancer un tour** (elle n'écoute que
+   `button[data-undo-id]`).
+3. **`chatturn` : le chemin `retrying` n'est exercé par aucun hôte**
+   (`retryStart` testé unitairement, jamais appelé) — les deux relances réelles
+   repartent de l'hôte.
+4. **`chatblock` n'a qu'un consommateur partiel** (Blobby, 2 blocs sur 4).
+5. **`chatmessage` n'a toujours aucun consommateur** (réserve D6).
+6. **Pi-Web ne voit pas ses sessions passées au format brique** : ses
+   utilitaires maison (`day-separator`, `retry-banner`, `activity-label`,
+   `context-usage`, `chat-scroll`) doublonnent encore des logiques portées.
+7. **Dette `.d.ts` de Pi-Web** (traitée en parallèle de cette entrée) : les
+   déclarations TypeScript des briques vendorisées sont écrites à la main et
+   n'étaient couvertes par aucune empreinte. Pi-Web ajoute
+   `frontend/src/vendor/holaf/holaf-types.json` (version dont le `.d.ts` reflète
+   les types + empreinte du fichier) et un contrôle de désynchronisation dans
+   `frontend/scripts/check-holaf-vendor.mjs` : un `.d.ts` manquant, édité sans
+   réenregistrement, ou resté à une version antérieure à la brique **fait
+   échouer le check** avec « VÉRIFIER LES TYPES ». Génération jamais
+   automatique : `node scripts/generate-holaf-checksums.mjs --accept-types`,
+   après relecture.
+8. **Clés sans préfixe `chat`** (`toolchip`, `statusline`, `error`) : à trancher
+   avant qu'un autre hôte ne s'y pinne. Note : **trois** hôtes y sont
+   désormais pinnés — le renommage coûte donc plus cher qu'hier.
+9. **`holaf-lib/README.md` toujours en retard** (« 15 briques », ni `charts` ni
+   brique chat) : signalé depuis la session de nuit, toujours non modifié.
+
+### 6.4 Tests
+
+Aucune suite n'a été relancée pour cette entrée (travail documentaire +
+garde-fou de vendor). État transmis par les sessions concernées : **Yuki 154
+fichiers / 1683 tests OK** après l'adoption de `toolchip` 0.2.0, de `error`
+0.1.0 et du retry `navigateTree` ; **Pi-Web** : `check-holaf-vendor` vert
+(6 briques, 6 déclarations alignées) — la suite frontend complète n'a pas été
+lancée ; **Blobby** : inchangé depuis la session de nuit.
+
+### 6.5 Périmètre exact de cette entrée (fichiers)
+
+Modifiés : `docs/chat-bricks.md`, `docs/chat-bricks-status.md` (ce fichier).
+**Non modifiés** : `manifest.json`, `js/chat/*.js`, les README par brique, les
+trois dépôts hôtes. Aucun commit, aucun `checkout`/`stash`/`reset`.

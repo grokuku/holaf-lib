@@ -1,7 +1,8 @@
 # Famille de briques CHAT — vue d'ensemble
 
 **Statut :** document de référence de la famille (11 briques, versions 0.1.0 sauf
-`toolchip` 0.2.0), état vérifié sur le code de ce dépôt.
+`toolchip` 0.2.0), état vérifié sur le code de ce dépôt et sur les manifestes
+locaux des trois hôtes **le 14/12**.
 **Sources de vérité :** `manifest.json`, `js/chat/*.js`, `js/chat/README-*.md`,
 `docs/spec-chat/00-decisions.md`, manifestes locaux des hôtes
 (`ComfyUI-AI-Helper/js/vendor/holaf/holaf-manifest.json`,
@@ -30,7 +31,10 @@ Découpage, qui explique pourquoi il y a deux sortes de briques :
 
 Conséquence pratique : un hôte React peut consommer toute la couche `logic`
 (zéro DOM) sans adopter une seule brique `component`. C'est exactement ce que
-Pi-Web fait aujourd'hui — de zéro.
+Pi-Web fait aujourd'hui : elle consomme le **cœur pur** de `toolchip`
+(`canMerge`/`mergeCalls`/`shortToolLabel`) depuis
+`frontend/src/utils/tool-call-groups.ts` et n'adopte aucune brique `component`
+(voir §4 bis pour les refus assumés).
 
 Chaînage attendu à l'exécution (aucune brique n'en importe une autre, c'est
 l'hôte qui les relie) :
@@ -88,45 +92,70 @@ Remarques transverses vérifiées :
 
 ---
 
+## 2 bis. Nouveautés intégrées (état du 14/12)
+
+Trois fonctions sont désormais **en service chez plus d'un hôte** — elles ne
+relèvent plus du « prévu » :
+
+| Fonction | Où elle est intégrée | Où elle vit |
+| --- | --- | --- |
+| **Appels d'outils groupés `×N`** | **les trois chats** : Blobby (`js/blobby_companion.js`, en flux), Yuki (`public/ui/tool-chip.js`, en flux), Pi-Web (`frontend/src/utils/tool-call-groups.ts`, au rendu) | `toolchip` 0.2.0 (cœur `canMerge`/`mergeCalls` + `applyChipMerged`) |
+| **Carte d'erreur typée** | Blobby (`renderErrorCard`) et Yuki (`error-card.js`, décision `describeError` + DOM maison) — **pas** Pi-Web (refus, §4 bis) | `error` 0.1.0 |
+| **Relance d'un tour** | Blobby (bouton de la carte, panneau) et Yuki (`retryLastTurn` → `navigateTree`) ; Pi-Web a son propre retry React (`RetryBanner` + `ProviderErrorCard`, hors brique) | hôte (D12) + `error` pour `retryable` |
+
+**Décision d'architecture à retenir** : la relance de Yuki **ne renvoie pas** le
+message — elle revient en arrière par l'API publique du SDK
+(`session.navigateTree`) puis rejoue le **texte stocké**. Renvoyer un `message`
+aurait dupliqué l'entrée utilisateur dans le transcript et dans le JSONL de
+session (donc dans le contexte du modèle) et, pendant un tour, aurait été
+injecté comme consigne. Détail : D14.
+
+---
+
 ## 3. Matrice d'adoption
 
-Base factuelle : manifestes locaux des trois hôtes (lus le jour de rédaction) et
+Base factuelle : manifestes locaux des trois hôtes (relus le **14/12**) et
 usage réel dans le code de chaque hôte.
 
 | Brique | Pi-Web | Yuki | Blobby (ComfyUI-AI-Helper) |
 | --- | --- | --- | --- |
-| `chatmessage` | non | non | non — **aucun consommateur connu** (aucune occurrence hors `holaf-lib`) |
+| `chatmessage` | non — **refusé** (§4 bis : garder `DisplayMessage` + `pi-events.ts`) | non | non — **aucun consommateur connu** (aucune occurrence hors `holaf-lib`, réserve D6) |
 | `chatturn` | non | non | **oui** — `js/blobby_companion.js` (cycle de vie du tour, `autoAbortOnIdle: false`) |
-| `chatmarkdown` | non | non (garde `public/ui/markdown.js`) | **oui** — `js/blobby_companion.js` (rendu des bulles) |
+| `chatmarkdown` | non — **refusé** (§4 bis : React garde son rendu markdown, mieux testé) | non (garde `public/ui/markdown.js`) | **oui** — `js/blobby_companion.js` (rendu des bulles) |
 | `chatscroll` | non (garde `frontend/src/utils/chat-scroll.ts`) | non (garde `public/ui/scroll-button.js`) | **oui** — `js/blobby_companion.js` |
 | `chatcontextbar` | non (garde `frontend/src/utils/context-usage.ts`) | non | **oui** — via l'adaptateur `js/aih_context_utils.js` (traduit `t()` en `labels`), appelé par `blobby_companion.js` et `aih_menu.js` |
 | `chatdiscussions` | non | non (garde `public/ui/sessions-panel.js`) | **oui** — `js/blobby_companion.js` |
-| `toolchip` | non | **oui** — `public/ui/tool-chip.js`, mode **DOM 0.2.0** (`createToolChip`), classes et styles de Yuki, `collapsedStyle`/`expandedStyle` vides | **oui** — `js/blobby_companion.js` |
-| `statusline` | non | non | **oui** — `createStatusLine` + `applyStatusLine`, `injectStyles: false`, classes `blobby-activity-*` |
-| `error` | non | non | **oui** — carte `renderErrorCard` + délégation hôte sur `data-blobby-error-action` |
-| `chatcomposer` | non | non | **oui** — `attachments: true`, `injectStyles: false`, `uploadFile` local |
-| `chatblock` | non | non (garde `file-block.js`, `image-block.js`, `screenshot-block.js`, `ack-block.js`) | **oui** — `createImageBlock` + `createFileBlock` (ni `ack`, ni `screenshot`) |
+| `toolchip` | **oui, cœur pur** — `canMerge`/`mergeCalls`/`shortToolLabel` via `frontend/src/utils/tool-call-groups.ts` : regroupement des appels identiques consécutifs **au rendu** (`×N`), le réducteur et la forme des `DisplayMessage` restent intacts ; DOM **refusé** (§4 bis) | **oui** — `public/ui/tool-chip.js` : cœur **et** mode **DOM 0.2.0** (`createToolChip`, `canMerge`/`mergeCalls`/`applyChipMerged` pour le `×N` en flux), classes et styles de Yuki, `collapsedStyle`/`expandedStyle` vides | **oui** — `js/blobby_companion.js` (mode DOM + `applyChipMerged`) |
+| `statusline` | non (refusé, §4 bis) | non | **oui** — `createStatusLine` + `applyStatusLine`, `injectStyles: false`, classes `blobby-activity-*` |
+| `error` | **non — refus DOCUMENTÉ** (§4 bis : `frontend/src/utils/llm-errors.ts` classifie le texte brut du fournisseur) | **oui** — `public/ui/error-card.js` : `describeError` de la brique pour la décision (code, `kind`, `retryable`), arbre DOM et libellés **français** de Yuki ; `renderErrorCard` (HTML string) non utilisé, `innerHTML` interdit | **oui** — carte `renderErrorCard` + délégation hôte sur `data-blobby-error-action` |
+| `chatcomposer` | non — **refusé** (§4 bis : le composer React est un contrat clavier/IME testé) | non | **oui** — `attachments: true`, `injectStyles: false`, `uploadFile` local |
+| `chatblock` | non — **refusé** (§4 bis : React rend ses propres blocs) | non (garde `file-block.js`, `image-block.js`, `screenshot-block.js`, `ack-block.js`) | **oui** — `createImageBlock` + `createFileBlock` (ni `ack`, ni `screenshot`) |
 
-Versions vendorisées de la famille :
+Versions vendorisées de la famille (comptées dans les manifestes locaux le 14/12) :
 
-| Hôte | Briques chat vendorisées | Versions |
-| --- | --- | --- |
-| Blobby (`ComfyUI-AI-Helper/js/vendor/holaf/`, 22 briques au total, fichiers à plat) | **10 / 11** (toutes sauf `chatmessage`) | conformes au manifeste central, `toolchip` 0.2.0 inclus |
-| Yuki (`public/ui/vendor/holaf/`, 5 briques) | **1 / 11** (`toolchip`) | `toolchip` 0.2.0 |
-| Pi-Web (`frontend/src/vendor/holaf/`, 5 briques : `viewport`, `toast`, `icons`, `tokens`, `charts`) | **0 / 11** | — |
+| Hôte | Briques vendorisées (total) | Dont famille chat | Versions |
+| --- | --- | --- | --- |
+| Blobby (`ComfyUI-AI-Helper/js/vendor/holaf/`, fichiers à plat) | **22** | **10 / 11** (toutes sauf `chatmessage`) | conformes au manifeste central, `toolchip` 0.2.0 inclus |
+| Yuki (`public/ui/vendor/holaf/`) | **6** (`fetch`, `modal`, `tokens`, `icons`, `toolchip`, `error`) | **2 / 11** (`toolchip`, `error`) | `toolchip` 0.2.0, `error` 0.1.0 |
+| Pi-Web (`frontend/src/vendor/holaf/`) | **6** (`viewport`, `toast`, `icons`, `tokens`, `charts`, `toolchip`) | **1 / 11** (`toolchip`, cœur pur) | `toolchip` 0.2.0 |
 
 Lecture de la matrice :
 
-- **Blobby est le seul consommateur réel de la famille** : 10 des 11 briques,
-  toutes à la version courante.
-- **Yuki n'a adopté que `toolchip`**, alors qu'elle porte les équivalents
-  locaux de `chatmarkdown`, `chatscroll`, `chatblock` et `chatdiscussions`.
-- **Pi-Web n'a adopté aucune brique chat** alors qu'elle est la **source** de
-  plusieurs logiques portées dans les briques (`day-separator.ts` →
-  `chatmessage`, `retry-banner.ts` → `chatturn`, `activity-label.ts`,
-  `context-usage.ts`, `chat-scroll.ts`) — elle garde aujourd'hui ses utilitaires
-  maison et leurs tests.
-- Hors famille chat, Pi-Web et Yuki sont en retard sur d'autres briques
+- **Blobby reste le seul consommateur des briques `component`** au sens large :
+  10 des 11 briques, toutes à la version courante — c'est le banc d'essai réel
+  de la famille (composer, blocs, statusline, discussions, scroll).
+- **Yuki a adopté les deux briques qui remplacent une logique maison** :
+  `toolchip` (pastilles + `×N`, cœur et DOM) et `error` (carte d'erreur typée,
+  consommée par sa **décision** et non par son HTML). Le `×N` y est calculé en
+  flux, alors que Pi-Web le calcule au rendu : même brique, deux branchements.
+- **Pi-Web consomme la famille par le cœur uniquement** : `toolchip` (règles de
+  fusion et libellé court) sans en instancier la pastille. Elle est aussi la
+  **source** de plusieurs logiques portées dans les briques
+  (`day-separator.ts` → `chatmessage`, `retry-banner.ts` → `chatturn`,
+  `activity-label.ts`, `context-usage.ts`, `chat-scroll.ts`) et garde ses
+  utilitaires maison + leurs tests : les autres briques ont été **évaluées puis
+  refusées** (§4 bis), pas oubliées.
+- Hors famille chat, Pi-Web et Yuki restent en retard sur d'autres briques
   (Yuki : `fetch` 0.2.0, `modal` 0.7.0, `icons` 0.1.6) ; ce point concerne le
   rattrapage de vendor, pas ce document.
 
@@ -151,6 +180,44 @@ décisions prises depuis, constatées dans le code et les hôtes.
 | D10 | **Aucun import croisé, même pour dupliquer une sémantique** : `sendButtonState` existe en double (composer et statusline) ; la table MIME/extensions de `chatblock` est recopiée de `chatcomposer` (avec `other` au lieu de `file`). Deux copies assumées plutôt qu'une dépendance. | famille |
 | D11 | **Une brique ne pose jamais de thème** : classes injectées, variables scopées sur la racine de l'instance (jamais `:root`), `injectStyles`/`nonce` pour les hôtes à CSP stricte. | famille |
 | D12 | **La brique ne pose jamais d'écouteur à la place de l'hôte** pour une action métier : `error` rend un bouton **désactivé par défaut** et laisse l'hôte déléguer (`action.attribute`) ; `chatblock` laisse `onOpen` à l'hôte. | `error`, `chatblock` |
+| D13 | **Le `×N` de `toolchip` se branche là où l'hôte a son état** : Blobby et Yuki l'appliquent **en flux** (`canMerge`/`mergeCalls`/`applyChipMerged` sur la pastille déjà montée) ; Pi-Web l'applique **au rendu** (`canMerge`/`mergeCalls` dans `tool-call-groups.ts`, sans toucher au réducteur ni à la forme des messages). Une seule règle de fusion, deux moments d'application. | `toolchip`, les trois hôtes |
+| D14 | **Une relance ne renvoie pas un message, elle REJOUE le tour** : `send` dupliquerait l'entrée utilisateur dans le transcript **et** dans le JSONL (donc dans le contexte du modèle), et serait injecté comme consigne pendant un tour. Yuki revient en arrière par l'API publique du SDK (`session.navigateTree`) puis rejoue le **texte stocké** (blocs et images compris) : l'historique relu ne contient qu'**une** copie du message. Blobby rejoue son dernier tour côté panneau (`_blobbyRetryLastTurn`). | `error` + hôtes |
+| D15 | **Refuser une brique est une DÉCISION, pas un oubli** : chaque refus est écrit dans le code de l'hôte qui l'a pris (Pi-Web : `frontend/src/utils/llm-errors.ts`) et listé ici (§4 bis) pour qu'il ne soit pas rediscuté sans élément nouveau. | famille |
+
+---
+
+## 4 bis. Décisions de refus (évaluées puis ÉCARTÉES)
+
+Ces lignes existent pour qu'un refus ne soit pas rediscuté dans six mois comme
+un oubli. Chaque refus est **écrit dans le code de l'hôte** qui l'a pris ; le
+« pourquoi » ci-dessous en est le résumé.
+
+### Pi-Web (`frontend/src`) — 6 briques refusées
+
+Règle générale : Pi-Web rend en **React** et classifie du **texte brut de
+fournisseur** ; une brique qui rend une chaîne HTML ou normalise un **code
+canonique** d'hôte ne peut pas s'y brancher sans dégrader l'existant. Les
+efforts vont au cœur pur, pas au rendu.
+
+| Brique | Décision | Raisons (source : `frontend/src/utils/llm-errors.ts` pour `error`, code de l'hôte pour le reste) |
+| --- | --- | --- |
+| `error` (`chaterror`) | **refusée** | 1) **Les entrées diffèrent** : la brique normalise un **code canonique** (`stream_idle`, `http_error`…) qu'**aucun producteur Pi-Web n'émet** ; Pi-Web classifie le **texte brut** du fournisseur (statut HTTP, réf., 10 natures fines). 2) **Le mapping n'est pas direct** : `http_error` recouvrirait à lui seul six `LlmErrorKind` (server, overloaded, rate_limit, quota, auth, bad_request), et la brique n'extrait ni `httpStatus`, ni `ref`, ni `redactSecrets`, ni la troncature du détail (400 car.). 3) **`describeError` rend des chaînes ANGLAISES** là où `ProviderErrorCard` consomme des **clés i18n** + 4 arguments (modèle, fournisseur, réf., détail). Déléguer **dégraderait** la carte : rien n'est changé. |
+| `chatmarkdown` | **refusée** | Pi-Web rend le markdown avec `react-markdown` + `remark-gfm` + coloration Prism, dans le composant partagé `MarkdownContent` (chat **et** explorateur de fichiers), avec chargement d'images différé par politique de sécurité. La brique produit du **HTML string** (donc `dangerouslySetInnerHTML` sur du contenu de modèle) et n'a ni tableaux GFM complets, ni coloration : deux rendus divergents à maintenir. |
+| `chatcomposer` | **refusée** | Le composer React est un composant **contrôlé** dont le contrat clavier (Entrée/Maj+Entrée, IME, AltGr), les brouillons et l'état d'envoi sont testés côté React ; la brique construit et possède son `textarea` DOM (auto-resize, tray de pièces jointes) : l'adopter reviendrait à réécrire le composer autour d'un nœud DOM étranger. |
+| `chatblock` | **refusée** | Les pièces jointes du fil sont des composants React (aperçu, ouverture par `onOpen`, i18n) alors que la brique crée des blocs DOM en `textContent` : aucun gain, deux vocabulaires de classes. |
+| `chatmessage` | **refusée** (et par ailleurs **sans consommateur**, D6) | Adopter le modèle `{role, parts[]}` imposerait de changer la forme du fil **et** du flux SSE (`pi-events.ts` → `DisplayMessage`, réducteur testé). Rester la **référence** de la logique (`day-separator`) n'exige pas de l'instancier. |
+| `statusline` | **refusée** | La barre d'activité est pilotée par des événements d'outils côté React (`activity-label.ts`) ; la brique crée des points animés DOM, impose son cycle de vie et — piège connu — **n'injecte jamais sa feuille** (voir §5). |
+
+Rappel : `toolchip` n'est **pas** refusée — Pi-Web en consomme le **cœur pur**
+(D13). Les cinq autres briques vendorisées par Pi-Web (`viewport`, `toast`,
+`icons`, `tokens`, `charts`) sont, elles, adoptées.
+
+### Les autres hôtes
+
+Yuki et Blobby **adoptent** au contraire `error` et `toolchip` : ils ont un
+**code de tour** à normaliser (Yuki : silence/réseau/HTTP/abandon) et un **DOM
+qu'ils possèdent**. Le refus de Pi-Web ne dit donc rien contre la brique — il
+décrit un hôte qui n'a pas la même entrée.
 
 ---
 
@@ -173,35 +240,40 @@ Liste honnête, priorisée. Rien ici n'est un engagement de date.
    tout autre `<button>` étant ignoré. La popup peut envoyer un message neuf
    (`type: "send"`) mais **pas** rejouer le dernier tour, contrairement au
    panneau qui sait le faire (`_blobbyRetryLastTurn`).
-3. **Yuki n'a aucun mécanisme de reprise / régénération d'un tour** : aucune
-   occurrence `retry`/`regenerate` côté chat (les seules occurrences du dépôt
-   concernent les connexions et le TTS). La carte d'erreur et le retry ajoutés
-   à Blobby n'ont pas d'équivalent dans Yuki.
+3. ~~Yuki n'a aucun mécanisme de reprise~~ → **FAIT** (carte d'erreur typée +
+   `retryLastTurn` via `navigateTree`, D14). Ce qui reste : la **popup miroir**
+   de Blobby (point 2) et le fait que le retry de Yuki ne couvre que le **dernier**
+   message utilisateur, pas une régénération d'un tour arbitraire.
 4. **`chatturn` : le chemin `retrying` n'est exercé par aucun hôte.**
    `retryStart`/`computeRetryModel` existent et sont testés unitairement, mais
-   Blobby n'appelle jamais `retryStart` (aucune reprise automatique côté
-   panneau) : la fonctionnalité n'est validée par aucun usage réel.
+   aucun hôte n'appelle `retryStart` (les deux relances réelles — Blobby et
+   Yuki — repartent de l'hôte, pas de la machine à états) : la fonctionnalité
+   n'est validée par aucun usage réel. Elle ne doit pas être présentée comme
+   acquise.
+5. **`chatmessage` n'a toujours AUCUN consommateur** (ni Blobby, ni Yuki, ni
+   Pi-Web) : brique en réserve (D6), à garder telle quelle tant qu'aucun hôte
+   n'en a besoin.
 
 ### P2 — Cohérence interne de la famille
 
-5. **Résolution des libellés asymétrique** : `chatturn` n'appelle **que**
+6. **Résolution des libellés asymétrique** : `chatturn` n'appelle **que**
    `labels.retry` ; `thinking`, `generating`, `aborting` et `stalled` sont
    rendus **tels quels** (donc une fonction si l'hôte en a passé une) dans
    `activityLabel`. Blobby doit les évaluer lui-même (`_blobbyLabelText`),
    alors que `statusline`, `chatcontextbar` et `error` résolvent tout. À
    harmoniser (et à documenter) pour qu'aucun hôte n'ait à connaître ce détail.
-6. **`statusline` n'injecte jamais sa feuille** : `createStatusLine` ne
+7. **`statusline` n'injecte jamais sa feuille** : `createStatusLine` ne
    l'appelle pas, seul un `ensureCss(doc, nonce, classNames)` explicite de
    l'hôte l'injecte ; et `configure({ injectStyles })` y écrit un drapeau
    **jamais lu** (sans effet). Chez Blobby la feuille historique est conservée
    (`injectStyles: false` + classes `blobby-activity-*`), le comportement réel
    est donc correct — mais le contrat annoncé n'est pas celui du code.
-7. **`chatblock` n'a qu'un consommateur partiel** : Blobby n'utilise que
+8. **`chatblock` n'a qu'un consommateur partiel** : Blobby n'utilise que
    `createImageBlock` et `createFileBlock` ; `createAckBlock` et
    `createScreenshotBlock` n'ont **aucun consommateur**. Yuki garde ses quatre
    blocs locaux (`file-block.js`, `image-block.js`, `screenshot-block.js`,
    `ack-block.js`).
-8. **Aucun test d'intégration croisée** pour `toolchip` et `chatblock` : chaque
+9. **Aucun test d'intégration croisée** pour `toolchip` et `chatblock` : chaque
    brique n'a que sa suite unitaire dans `holaf-lib` (mode DOM de `toolchip`
    compris), et le câblage réel n'est vérifié que par les tests des hôtes,
    hors de ce dépôt. Un banc « hôte minimal » (une brique + un DOM jsdom)
@@ -209,18 +281,30 @@ Liste honnête, priorisée. Rien ici n'est un engagement de date.
 
 ### P3 — Adoption et documentation
 
-9. **Pi-Web n'a adopté aucune brique chat** : l'adoption suppose de remplacer
-   des utilitaires maison **déjà testés** (`day-separator`, `retry-banner`,
-   `activity-label`, `context-usage`, `chat-scroll`). Chantier à cadrer brique
-   par brique, en commençant par la couche `logic`.
-10. **Yuki n'a adopté que `toolchip`** alors qu'elle porte les équivalents
+10. **Pi-Web ne voit pas ses sessions passées au format brique** : elle
+    consomme le cœur de `toolchip` et **refuse** le reste (§4 bis), mais le
+    chantier n'est pas clos pour autant — les utilitaires maison
+    (`day-separator`, `retry-banner`, `activity-label`, `context-usage`,
+    `chat-scroll`) restent la source de plusieurs logiques portées dans la
+    famille (`chatmessage`, `chatturn`). Tant qu'ils vivent en double, une
+    correction de sémantique doit être faite **deux fois**.
+11. **Yuki a adopté `toolchip` et `error`** ; elle porte encore les équivalents
     locaux de 4 briques (`markdown.js`, `scroll-button.js`, `*-block.js`,
     `sessions-panel.js`). C'est l'hôte où le gain de la famille est le plus
     direct.
-11. **Clés sans préfixe `chat`** (`toolchip`, `statusline`, `error`) : à
+12. **Dette `.d.ts` côté Pi-Web (en cours de traitement)** : les briques
+    vendorisées sont du JS pur et leurs déclarations TypeScript sont écrites
+    **à la main** — rien ne garantissait qu'elles décrivent encore la version
+    installée (les empreintes ne couvraient que le `.js`). Pi-Web ajoute un pin
+    des types (`frontend/src/vendor/holaf/holaf-types.json` : version dont le
+    `.d.ts` reflète les types + empreinte) et un contrôle de désynchronisation
+    dans `frontend/scripts/check-holaf-vendor.mjs`. À généraliser aux autres
+    hôtes si l'un d'eux passe un jour à TypeScript ; Blobby et Yuki, en JS,
+    n'ont pas cette dette.
+13. **Clés sans préfixe `chat`** (`toolchip`, `statusline`, `error`) : à
     trancher **avant** que d'autres hôtes ne s'y pincent (renommer une clé de
     manifeste casse les manifestes locaux).
-12. **Documentation du dépôt en retard** : le tableau de `holaf-lib/README.md`
+14. **Documentation du dépôt en retard** : le tableau de `holaf-lib/README.md`
     annonce « 15 briques au total » et n'énumère ni `charts` ni aucune brique
     chat ; `docs/spec-chat/` ne couvre que 3 briques (00-decisions,
     01-chat-message, 02-chat-turn, 03-chat-markdown), pas les 8 autres.
