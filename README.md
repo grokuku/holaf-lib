@@ -20,7 +20,7 @@ dossier de son rayon (ex. `js/README-holaf-modal.md`,
 ## Versionnement PAR BRIQUE (copie pinnée + manifest)
 
 On ne « synchronise » pas en bloc avec un symlink. Chaque brique a **sa propre
-version** (ex. `modal 0.2.1`). Quand un projet prend une brique, il en reçoit
+version** (ex. `modal 0.8.0`). Quand un projet prend une brique, il en reçoit
 une **copie pinnée** (figée) dans `vendor/holaf/`, et sa version est notée dans
 le **manifest local** du projet : `vendor/holaf/holaf-manifest.json`.
 
@@ -34,15 +34,16 @@ brique avec sa version et son fichier :
     "modal":   { "version": "0.8.0", "file": "js/holaf-modal.js",   "category": "component",  "description": "…" },
     "toast":   { "version": "0.8.0", "file": "js/holaf-toast.js",  "category": "component",  "description": "…" },
     "fetch":   { "version": "0.2.1", "file": "js/holaf-fetch.js",  "category": "logic",      "description": "…" },
-    "viewport": { "version": "0.1.3", "file": "js/holaf-viewport.js", "category": "component", "description": "…" },
+    "viewport": { "version": "0.1.3", "file": "js/holaf-viewport.js", "description": "…" },
     "tokens":  { "version": "0.6.0", "file": "js/holaf-tokens.js", "category": "foundation", "description": "…" }
   }
 }
 ```
 
 Le champ `category` documente le **rôle** d'une brique : `component` (comportement/UI,
-la majorité) ou `foundation` (pose des variables globales — seul `tokens`, voir
-« Brique fondation : tokens »).
+la majorité — 19 briques), `logic` (calcul/données purs, sans DOM — 7 briques) ou
+`foundation` (pose des variables globales — seul `tokens`, voir
+« Brique fondation : tokens ») ; 2 briques (`viewport`, `notify`) n'en portent pas.
 
 Grâce à ça, le script `holaf` sait :
 - quelle version une brique **devrait** avoir (manifest central),
@@ -70,8 +71,21 @@ Grâce à ça, le script `holaf` sait :
 | infopane   | `js/holaf-infopane.js` | 0.1.0 | ✅ prête | Panneau d'informations média **GÉNÉRIQUE** et instanciable : états vide/chargement/erreur/prêt, champs label/valeur, blocs de texte copiables, actions par bloc ou globales (source injectée) |
 | gallery    | `js/holaf-gallery.js` | 0.1.0 | ✅ prête | **LE CONTRAT COMMUN de galerie média**, en code **PUR** (sans DOM, sans CSS, sans transport) : schéma d'item canonique (`path_canon` = clé opaque chemin local ou `srv:<id>`, `server_id`, `filename`, `subfolder`, `format`, `mtime`, `size_bytes`, `kind`, `is_trashed`, `status`, `favorite`, `tags`, `has_prompt`, `has_workflow`, `created_at`, `width`/`height`, `duration_ms`/`codec`, `source_id`) + `normalizeItem(raw, {source_id})` qui accepte les **deux schémas réels** (ligne locale `query_fields` du pack, item serveur `_media_json`) et déduit la source à défaut ; **matrice de 15 capacités** (13 booléens + `searchScopes`/`sortOptions` en listes fermées) avec la règle « l'UI dérive TOUT des capacités, jamais de l'identité de la source » (`deriveButtons`/`enabledButtons`) ; vocabulaire de **filtres/tri** aligné sur `buildMediaListQuery` (`filename_search`, `prompt_search`, `workflow_search`, `tags`, `subfolders` `root`/`trashcan`, `kind`, `status`, `from`/`to`, `favorite` tri-état, `sort`, `page`, `limit`) → `buildQuery` + `queryToPairs`, **union fermée des 6 tris serveur** avec sous-ensemble déclaré par provider et repli sur le défaut ; **dispatch d'action null-safe** (action absente / capacité `false` → `null`, jamais d'exception) + `defineSource` |
 | qrcode     | `js/holaf-qrcode.js` | 0.1.0 | ✅ prête | Générateur de QR codes **AUTO-HÉBERGÉ** (zéro dépendance, zéro requête réseau) : ISO/IEC 18004 mode byte UTF-8, versions 1-40, correction L/M/Q/H, masque par pénalités, rendu SVG (1 path)/canvas/dataURL |
+| imageeditor | `js/holaf-image-editor.js` | 0.1.0 | ✅ prête | **Noyau de calcul PUR** d'un éditeur d'image (aucun DOM, aucun réseau, aucune clé i18n) : schéma `.edt` v2 repris tel quel + migration idempotente, `validateEdits` à codes stables, `buildPipeline` (passes tonales ordonnées puis effets spatiaux, crop en dernier), `resolveCrop`, spécification normative tranchée (arrondi half-up, Rec.601, pivot 128) et `PARITY_SPEC`/`PARITY_CASES` pour la parité JS↔Python |
+| charts     | `js/holaf-charts.js` | 0.5.0 | ✅ prête | Graphiques **SVG NATIFS** (`createElementNS`, zéro dépendance runtime, aucun canvas) : `barsStacked` / `stackedArea` / `lines` / `hbars` / `pie`, chacun rendant un handle `{ el, svg, update(next), destroy() }` où `update()` re-rend SANS recréer le `<svg>` ; repère en **unités viewBox** (net sous un `zoom` CSS de l'hôte), couleurs par `var(--hc-*, …)` avec repli hex, `legend` (top/bottom/left/right), `tooltip` opt-in, `area`/`points`/`smooth` sur `lines`, `fontSizePx`, CSS scopé `getCss()` + `injectStyles` |
+| chatturn   | `js/chat/holaf-chat-turn.js` | 0.1.0 | ✅ prête | **Machine à états d'un tour de chat**, purement temporelle (aucun fetch, aucun DOM, aucune liste de messages) : états `idle`/`streaming`/`stalled`/`retrying`/`aborted`/`error`/`settled`, transition interdite = no-op `false` (jamais d'exception), watchdog d'inactivité (45 000 ms), phases thinking/generating/tool/routing, reprises `retryStart`/`retryEnd`, `computeRetryModel`, `estimateTokens`, `onChange(state, prev, event)` |
+| chatmarkdown | `js/chat/holaf-chat-markdown.js` | 0.1.0 | ✅ prête | **Parseur Markdown INCRÉMENTAL** + rendu HTML string sûr (zéro DOM, zéro CSS, zéro dépendance) : `createBlockParser().push(delta)` n'émet que les blocs **nouveaux et COMPLETS**, `flush()`/`toBlocks`/`tokenizeInline`/`renderBlocks`/`toHtml` ; sûreté normative (`safeUrl` n'autorise que http/https/mailto/tel/#ancre, `isSafeImageSrc`, tout texte échappé), parité de rendu avec Blobby |
+| chatscroll | `js/chat/holaf-chat-scroll.js` | 0.1.0 | ✅ prête | **Suivi du bas** d'un fil de chat + bouton « aller en bas » instanciable : décision **PURE** de pin/unpin (une croissance de contenu ne décroche JAMAIS, seul un geste **utilisateur** explicite décroche), seuils 80/48/12 px, hystérésis anti-clignotement, `createScrollController({container, button?, labels?, …})`, CSS scopé `.holaf-chat-scroll-*` |
+| chatcontextbar | `js/chat/holaf-chat-contextbar.js` | 0.1.0 | ✅ prête | **Fenêtre de contexte** d'un modèle, en code **PUR** à libellés injectés : `normalizeContextSource`, `formatContextCount`, `formatContextBar`, `contextBarColor`, `contextBarText`, `applyContextBar`, `contextDetectStatusText` ; règle cardinale « jamais de chiffre inventé » (fenêtre inconnue rendue « ? », aucun repli 4096) |
+| chatdiscussions | `js/chat/holaf-discussions.js` | 0.1.0 | ✅ prête | **Discussions** (plusieurs conversations) : index LOCAL pur (`createIndex`/`add`/`remove`/`rename`/`touch`/`setActive`/`sortIndex`/`enforceLimits`/`migrateLegacy`/`deriveTitle`) + liste DOM instanciable (état vide, menu contextuel renommer/épingler/supprimer, navigation clavier, CSS scopé `getCss()` + nonce) |
+| toolchip   | `js/chat/holaf-chat-toolchip.js` | 0.2.0 | ✅ prête | **Pastilles d'outils** d'un fil de chat : cœur **PUR** de regroupement (seuls des appels identiques et CONSÉCUTIFS fusionnent en « ⚡ libellé ×N » ; `mergeCalls`, `groupToolCalls`, `chipText`, `argsText`, `shortToolLabel`) + **structure DOM possédée** (0.2.0 : `createToolChip`, `wireToolChip`, `applyChipLabel`, `applyChipMerged`, `setChipExpanded`, `fillChipDetail`), classes injectées, aucun `innerHTML` |
+| statusline | `js/chat/holaf-chat-statusline.js` | 0.1.0 | ✅ prête | **Barre d'activité** d'un fil de chat : points animés + libellé LIVE (`role=status`, `aria-live=polite`) + slot compteur, `createStatusLine`, `applyStatusLine` (rendu **dédoublonné par texte**), `sendButtonState` ; la brique ne masque JAMAIS la barre et n'injecte pas sa feuille elle-même (`getCss()`/`ensureCss`) |
+| error      | `js/chat/holaf-chat-error.js` | 0.1.0 | ✅ prête | **Erreurs de chat** : normalisation de code (`stream_idle`/`stream_network`/`http_error`/`llm_error`/`turn_aborted`/`unknown` + alias reconnus, code inconnu conservé dans `rawCode`), `describeError(err, labels)`, `renderErrorCard` en HTML **string sûr** (tout échappé, bouton d'action désactivé par défaut) |
+| chatcomposer | `js/chat/holaf-chat-composer.js` | 0.1.0 | ✅ prête | **Zone de saisie** d'un chat : textarea auto-redimensionnée (1…N lignes), bouton unique ➤/⏹, tray de pièces jointes (vignette par catégorie, états uploading/done/error, plafonds), **contrat clavier** porté par le cœur pur `resolveSubmitKey` (Entrée = envoi, Maj+Entrée = nouvelle ligne, IME = ignoré), `setBusy`, `getAttachments()` ; CSS scopé `.holaf-chat-composer*` |
+| chatblock  | `js/chat/holaf-chat-block.js` | 0.1.0 | ✅ prête | **Blocs NON TEXTUELS** d'un fil de chat (image, fichier, capture d'écran, accusé) : cœur pur `categorizeAttachment`/`formatBytes`, rendu `createImageBlock`/`createFileBlock`/`createAckBlock`/`createScreenshotBlock` — tout en `textContent` (aucun `innerHTML`), aucune visionneuse (l'hôte branche `onOpen`), classes injectées, CSS scopé optionnel |
+| chatactions | `js/chat/holaf-chat-actions.js` | 0.1.0 | ✅ prête | **Actions PAR MESSAGE** d'un fil de chat : cœur pur `availableActions(message, {…})` (une action impossible est **désactivée avec sa raison**, jamais retirée en silence), réactions et `menuPlacement` repris **verbatim** de Yuki, barre DOM `createMessageActions` (bouton par action, menu de réactions créé au premier ouvert, clavier Flèches/Home/End/Échap), CSS scopé `getCss()`/`ensureCss` |
 
-> 15 briques au total : modal · toast · fetch · viewport · notify · color · tokens · ambient · icons · collection · thumbcache · virtualgrid · lightbox · infopane · qrcode
+> 29 briques au total (17 dans `js/`, 11 dans `js/chat/`, 1 dans `python/`) : modal · toast · fetch · viewport · notify · color · tokens · ambient · icons · collection · thumbcache · virtualgrid · lightbox · infopane · gallery · qrcode · imageeditor · charts · chatturn · chatmarkdown · chatscroll · chatcontextbar · chatdiscussions · toolchip · statusline · error · chatcomposer · chatblock · chatactions
 
 ## Convention — trouver une icône (brique `icons`)
 
@@ -100,9 +114,10 @@ Procédure complète : [`js/README-holaf-icons.md`](js/README-holaf-icons.md), �
 
 Certains hôtes servent leurs pages avec une CSP stricte (`style-src 'self'`,
 **sans** `'unsafe-inline'`, comme `Yuki`). Dans ce cas, un `<style>` injecté
-par JavaScript est bloqué s'il ne porte pas le **nonce** de la page. Les deux
-briques qui injectent réellement du CSS — **modal** et **toast** — acceptent
-donc un nonce **optionnel** :
+par JavaScript est bloqué s'il ne porte pas le **nonce** de la page. Les
+briques à injection de CSS — **modal** et **toast** historiquement, puis
+`charts`, `lightbox`, `infopane`, `virtualgrid`, `qrcode` et les briques chat qui
+en injectent — acceptent donc un nonce **optionnel** :
 
 ```js
 // 1) Réglage GLOBAL (une fois à l'init) — une brique à la fois :
@@ -124,7 +139,10 @@ HolafToast.success("…", { nonce: monNonce });
 - Le nonce est appliqué à l'élément **avant** son insertion dans le `<head>`.
 - Le nonce par appel prime sur le réglage global ; `null`/`""` = « aucun
   nonce » explicite.
-- Seules **modal** et **toast** injectent des règles CSS via un `<style>`.
+- **modal** et **toast** injectent des règles CSS via un `<style>` (comme,
+  depuis, `charts`, `lightbox`, `infopane`, `virtualgrid`, `qrcode`, `chatdiscussions`,
+  `chatscroll`, `statusline`, `error`, `chatcomposer`, `chatblock`, `chatactions`
+  — **14 briques** exposent `getCss()`).
   `fetch`, `viewport`, `color`, `icons` et `ambient` n'injectent aucun style
   (viewport ne fait que poser un `transform` sur l'élément de l'hôte).
   `tokens` insère un `<style>` **ne contenant qu'un commentaire** (aucune
@@ -139,7 +157,7 @@ statique** et demander à la brique de ne **pas** injecter son `<style>`. C'est
 la solution la plus propre pour un hôte à CSP strict comme `Yuki`
 (`style-src 'self'`).
 
-Les deux briques CSS-injectantes — **modal** et **toast** — exposent :
+Les briques CSS-injectantes — **modal** et **toast** aux premiers rangs — exposent :
 
 1. **`getCss()`** : renvoie la chaîne CSS **complète** de la brique (identique
    au contenu du `<style>` qu'elle injecte). Écrivez-la dans un fichier `.css`
@@ -637,7 +655,14 @@ holaf-lib/
 │   ├── holaf-infopane.js
 │   ├── README-holaf-infopane.md
 │   ├── holaf-qrcode.js
-│   └── README-holaf-qrcode.md
+│   ├── README-holaf-qrcode.md
+│   ├── holaf-gallery.js
+│   ├── README-holaf-gallery.md
+│   ├── holaf-image-editor.js
+│   ├── README-holaf-image-editor.md
+│   ├── holaf-charts.js
+│   ├── README-holaf-charts.md
+│   └── chat/                   ← les 11 briques de la famille chat (1 fichier = 1 brique, + sa doc)
 ├── python/                     ← les briques Python (stdlib pur, + leur doc)
 │   ├── holaf-notify.py
 │   └── README-holaf-notify.md

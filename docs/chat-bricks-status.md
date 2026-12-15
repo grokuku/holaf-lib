@@ -1,16 +1,25 @@
-# Journal de la session de nuit — famille de briques chat
+# Journal — famille de briques chat
 
-**Nature :** session autonome de nuit (utilisateur absent), relecture au matin.
-**Périmètre touché :** `holaf-lib` en **création de documentation**
+Ce fichier est le **journal des sessions** consacrées à la famille chat de
+`holaf-lib` : nuit de création ( § 1 à § 5 ), mise à jour du **14/12** (§ 6,
+trois hôtes), mise à jour du **15/12** (§ 7, arrivée de **Docky**, 4ᵉ chat).
+Chaque entrée est datée et **ne réécrit pas** les précédentes.
+
+**Nature (entrée initiale) :** session autonome de nuit (utilisateur absent),
+relecture au matin.
+**Périmètre touché (nuit) :** `holaf-lib` en **création de documentation**
 (`docs/chat-bricks.md`, ce fichier) + **correction de 2 descriptions** du
 `manifest.json`. Les deux dépôts hôtes ont ensuite été touchés par le **paquet
 final** (fenêtre de test de Yuki, avertissement de quota de Blobby, exécution
 des suites) : voir **§ 5**.
-**Aucun commit, aucun `checkout`/`stash`/`reset`.**
+**Aucun commit, aucun `checkout`/`stash`/`reset`** — sur aucune des entrées.
 
 > § 1 à § 4 décrivent le périmètre initial de la nuit (docs + manifeste).
 > **§ 5** est le paquet final : audit, exécution des tests, corrections et
 > liste des fichiers à committer.
+> **§ 6** : entrée du 14/12 (trois hôtes : `×N`, carte d'erreur, retry).
+> **§ 7** : entrée du 15/12 (4ᵉ chat Docky, boucle d'outils unique, correctif
+> Yuki, dettes connues).
 
 ---
 
@@ -286,3 +295,150 @@ lancée ; **Blobby** : inchangé depuis la session de nuit.
 Modifiés : `docs/chat-bricks.md`, `docs/chat-bricks-status.md` (ce fichier).
 **Non modifiés** : `manifest.json`, `js/chat/*.js`, les README par brique, les
 trois dépôts hôtes. Aucun commit, aucun `checkout`/`stash`/`reset`.
+
+---
+
+## 7. Entrée du 15/12 — le 4ᵉ chat (Docky) et l'unification de la boucle d'outils
+
+Session de mise à jour **documentaire**. **Aucune brique modifiée, aucun
+manifeste touché, aucun commit** (aucun `checkout`/`stash`/`reset`/`restore`/
+`clean`).
+
+### 7.1 Bilan : les quatre chats sont au même niveau
+
+| Hôte | Briques chat | Carte d'erreur typée | Retry sans doublon | Pastilles d'outils `×N` |
+| --- | --- | --- | --- | --- |
+| Blobby (`ComfyUI-AI-Helper`) | **10** | oui | oui (panneau) | oui (en flux) |
+| Yuki | **2** (`toolchip`, `error`) | oui | oui (corrigé le 15/12, § 7.4) | oui (en flux) |
+| Pi-Web | **1** (`toolchip`, cœur pur) | non — refus assumé | retry React maison | oui (au rendu) |
+| **Docky** (nouveau) | **6** (`chatcomposer`, `error`, `chatscroll`, `chatactions`, `toolchip`, `chatdiscussions`) | oui | oui (rejoue l'historique) | oui (en flux) |
+
+**Bibliothèque `holaf-lib` : 11 briques chat** (29 briques toutes catégories
+confondues, `manifest.json`) — les 11 fichiers de `js/chat/`. `chatmessage` reste
+**supprimée**, `chatactions` n'est plus en réserve : Docky en est le **premier
+consommateur** (copie par message).
+
+**Point de reprise : rien de fonctionnel en attente.** Il reste les dettes
+connues (§ 7.6) et le fait que **Docky lot 4** (client) et **cette doc** sont
+non commités (§ 7.6, point 12).
+
+### 7.2 Ce que Docky a intégré (4 lots, chat dans `orchestrator/app/static/js/chat.js`)
+
+| Lot | Contenu | Briques / preuve |
+| --- | --- | --- |
+| 1 | **Entrée et sortie** : garde IME + Maj+Entrée par `resolveSubmitKey`, bouton ⏹ qui **abandonne** le tour (les 180 s du POST), carte d'erreur typée + retry qui rejoue l'**historique** sans dupliquer, scroll intelligent + bouton « descendre », copie par message | `chatcomposer`, `error`, `chatscroll`, `chatactions` |
+| 2 | **Outils et discussions** : pastilles **dépliables** (arguments **et** résultats réels lus dans `data.history`, regroupement `×N`, table FR des **30** outils `DOCKY_CHAT_TOOL_LABELS`) ; multi-conversations persistées (plafonds **20/50**, dégradation **progressive** sur quota, repli sur JSON corrompu) | `toolchip`, `chatdiscussions` (`js/chat-discussions.js` : index + liste DOM) |
+| 3 | **Serveur** : les **DEUX** boucles d'outils (POST et WS) fusionnées en **une seule** — `app/llm/turn.py:stream_turn` (générateur d'événements typés), `app/llm/events.py` (protocole), `app/llm/errors.py` (classifieur unique). **6 divergences résolues** (audit `docs/chat-streaming-etat.md` § 7.2) | garde-fou **AST** : `test_run_chat_does_not_reimplement_the_loop` + « seul `app.llm.turn` appelle `execute_tool` » |
+| 4 | **Client** : le **WS `/api/chat/stream`** devient le chemin **PRINCIPAL** ; le POST reste un **REPLI EXPLICITE ET TESTÉ**, utilisé seulement si la socket **n'a jamais ouvert** (garde-fou 4 s, toast à l'appui). Jamais deux chemins concurrents. Texte brut pendant le flux, markdown **à la fin** (`markdownToHtml`, seule barrière XSS). `done.history` = source de vérité. `stop_reason: "aborted"` **ne produit PAS** de carte d'erreur | `chat.js` (`_runChatTurn` → `_runChatTurnWs` / `_runChatTurnPost`), `tests/headless/chat.mjs` |
+
+**Décision d'architecture** (D16/D18) : **une seule boucle d'outils serveur**
+pour les deux transports (`stream_turn`), c'est ce qui garantit que POST et WS ne
+**rediverge pas** ; et le retry rejoue l'**historique**, jamais le message —
+même esprit que D14 chez Yuki. Limite assumée : **un outil déjà lancé va au
+bout** (annulation coopérative entre deux tours / deltas / outils seulement).
+
+### 7.3 Les 4 refus de Docky (documentés dans § 4 bis)
+
+| Brique | Pourquoi Docky refuse |
+| --- | --- |
+| `chatmarkdown` | renderer maison **XSS-safe** (`markdownToHtml`, `docs/markdown-rendering.md`) : le remplacer serait une migration sans gain ; texte brut pendant le flux, markdown à la fin → **barrière XSS unique** |
+| `chatblock` | **aucun upload côté serveur, aucun chemin multimodal** (`attachments: false`) : zéro gain |
+| `chatstatusline` | le panneau a **déjà** le spinner `#chat-loading` + les pastilles qui apparaissent en flux : libellé redondant |
+| `chatturn` | sa machine à états duplique `chatBusy` + `_chatSocket` + `_chatAbort`, déjà couverts par les scénarios existants |
+
+### 7.4 Yuki — correctif du doublon `user` dans le JSONL (bug de production)
+
+**Bug** : après un retry sur un prompt **rejeté sans réponse assistant**, le JSONL
+contenait **deux entrées `user`** pour un seul message envoyé (visible à la
+reconnexion), alors que le miroir n'en montrait qu'une. Cause : `navigateTree`
+est un **NO-OP** quand la feuille **est déjà** le message visé (retour anticipé du
+SDK, `{cancelled:false}` sans rien déplacer) — le prompt rejoué devenait un
+enfant du message rejeté.
+
+**Correctif** (`src/pi/sdk-host.ts`) : remontée **manuelle** d'un cran
+(`rewindLeafBeforeEntry` : `branch(parentId)`/`resetLeaf()` **et** reconstruction
+de `session.agent.state.messages`), filtre des prompts **synthétiques**
+(`isSyntheticUserText`), assertion de cohérence miroir ↔ branche
+(`logger.warn("pi.retry.transcript.desync")`).
+
+**Leçon méthodologique** : le test du dépôt **masquait** le bug parce que son stub
+`navigateTree` ne reproduisait pas le **retour anticipé** du SDK. Un stub doit
+reproduire les cas **dégénérés** du SDK ; le banc réécrit persiste réellement via
+le `SessionManager` et relit le JSONL (`tests/pi/sdk-host-retry.test.ts`).
+
+### 7.5 Chiffres VÉRIFIÉS dans les manifestes locaux (et écarts trouvés dans la doc)
+
+Recomptés le 15/12 dans les quatre `holaf-manifest.json` + le `manifest.json`
+de `holaf-lib` :
+
+| Source | Briques | Dont chat | Écart avec ce que disait la doc |
+| --- | --- | --- | --- |
+| `holaf-lib/manifest.json` | **29** | **11** (les 11 de `js/chat/`, 11 suites Vitest) | la doc disait « 10 suites unitaires » et « 10 briques » dans ses remarques transverses (comptées avant l'arrivée de `chatactions`) → corrigé |
+| Blobby | **22** | **10** (toutes sauf `chatactions`) | la doc disait « 10/11 toutes sauf `chatmessage` » : `chatmessage` n'existe plus dans la bibliothèque, **le manquant est `chatactions`** → corrigé |
+| Yuki | **6** | **2** (`toolchip` 0.2.0, `error` 0.1.0) | conforme |
+| Pi-Web | **6** | **1** (`toolchip` 0.2.0, cœur pur) | conforme |
+| **Docky** | **11** (`modal`, `toast`, `fetch`, `icons`, `tokens` + 6 chat) | **6** | **absent de la doc** (`Docky/orchestrator/app/static/vendor/holaf/holaf-manifest.json` + `holaf-checksums.json`) |
+
+Total chat vendorisé : **19** (10 + 2 + 1 + 6). Autres écarts corrigés dans
+`chat-bricks.md` : la liste des noms globaux omettait `HolafChatActions`, le
+décompte « 7 clés préfixées `chat` / 3 sans » est désormais **8 / 3**, et les
+feuilles de style sont **5** briques auto-injectées (et non 4).
+
+### 7.6 Reste à faire, actualisé
+
+Retiré (fait) : « les trois hôtes ont `×N`/carte d'erreur/retry » → **les quatre** ;
+« `chatactions` n'a aucun consommateur » → **Docky** ; « Yuki n'a pas de retry » →
+fait et corrigé.
+
+Conservé / ajouté (détail dans `docs/chat-bricks.md` § 5) :
+
+1. **Blobby n'envoie pas les images jointes au LLM** (une ligne de texte
+   seulement) — décision produit à prendre.
+2. **La popup miroir de Blobby ne peut pas relancer un tour.**
+3. **`chatturn` : le chemin `retrying` n'est exercé par aucun hôte** (Docky l'a
+   même refusée explicitement).
+4. **`chatblock`** n'a qu'un consommateur partiel (Blobby, 2 blocs sur 4).
+5. **Pi-Web ne voit pas ses sessions passées au format brique** (choix) ;
+   utilitaires maison toujours en double.
+6. **Fenêtre d'un tick sur la relance** (`agent_settled` → finalisation du run,
+   Pi-Web) : la relance est refusée pendant ce tick — asymétrie bénigne,
+   documentée. *(Le brief l'attribuait à Docky : vérification faite, aucun
+   `agent_settled` dans Docky, dont le protocole est
+   `token/tool_call/tool_result/done/error`.)*
+7. **Un outil déjà lancé va au bout** (limite serveur, vraie des deux côtés :
+   Docky et Blobby).
+8. **Dette `.d.ts` de Pi-Web** (traitée en parallèle) : `holaf-types.json` +
+   contrôle dans `check-holaf-vendor.mjs`. Blobby, Yuki et Docky (JS) n'ont pas
+   cette dette.
+9. **Clés sans préfixe `chat`** (`toolchip`, `statusline`, `error`) : quatre
+   hôtes y sont désormais pinnés — le renommage coûte encore plus cher.
+10. **`holaf-lib/README.md` toujours en retard** (« 15 briques » ; le manifeste
+    en compte **29**, dont 11 chat).
+11. **8 harnais de mutation faussés** dans `/projects/.aih_tmp/`
+    (`accents_e2e`, `comparer_path_mutate`, `dl_stall`, `wf_legacy_refs`,
+    `mb_repro`, `blobby_chat_lots` ×2, `libry_mut`) : **baseline non vérifiée**
+    → mutations déclarées « détectées » **gratuitement** (même défaut que celui
+    corrigé chez Yuki).
+12. **Diffs non commités** (vérifié le 15/12 par `git status`, lecture seule) :
+    **Docky** — lot 4 **client** (`orchestrator/app/static/js/chat.js`,
+    `orchestrator/tests/headless/chat.mjs` ; le lot 3 serveur est commité dans
+    `8d4989a`) ; **`holaf-lib`** — ces deux documents. `Yuki` (`fa66312`),
+    `Pi-Web` (`8dd6b95`), `ComfyUI-AI-Helper` (`fd0429d`) ont leur arbre **propre**,
+    leur travail est commité. *(Le brief annonçait « rien n'est commité sur les
+    5 dépôts » — ce n'est plus vrai que pour Docky + holaf-lib.)* **Point de
+    reprise n° 1** : relire et committer Docky lot 4 puis la doc.
+
+### 7.7 Tests (état transmis par les sessions concernées)
+
+Aucune suite n'a été relancée pour cette entrée (travail documentaire). État
+transmis : **Docky pytest 951 verts**, **banc headless CDP
+`orchestrator/tests/headless/chat.mjs` 29/29** (6 scénarios de baseline `B1-B6`
++ 23 `F0-F22`, fonctionnalités **capability-gated**), **check vendor 11 briques**
+vert (empreintes dans `holaf-checksums.json`) ; Yuki et Pi-Web inchangés depuis
+l'entrée du 14/12.
+
+### 7.8 Périmètre exact de cette entrée (fichiers)
+
+Modifiés : `docs/chat-bricks.md`, `docs/chat-bricks-status.md` (ce fichier)
+uniquement. **Non modifiés** : `manifest.json`, `js/chat/*.js`, les README par
+brique, `tests/`, et les cinq dépôts hôtes. Aucun commit.
