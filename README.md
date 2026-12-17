@@ -72,6 +72,7 @@ Grâce à ça, le script `holaf` sait :
 | gallery    | `js/holaf-gallery.js` | 0.1.0 | ✅ prête | **LE CONTRAT COMMUN de galerie média**, en code **PUR** (sans DOM, sans CSS, sans transport) : schéma d'item canonique (`path_canon` = clé opaque chemin local ou `srv:<id>`, `server_id`, `filename`, `subfolder`, `format`, `mtime`, `size_bytes`, `kind`, `is_trashed`, `status`, `favorite`, `tags`, `has_prompt`, `has_workflow`, `created_at`, `width`/`height`, `duration_ms`/`codec`, `source_id`) + `normalizeItem(raw, {source_id})` qui accepte les **deux schémas réels** (ligne locale `query_fields` du pack, item serveur `_media_json`) et déduit la source à défaut ; **matrice de 15 capacités** (13 booléens + `searchScopes`/`sortOptions` en listes fermées) avec la règle « l'UI dérive TOUT des capacités, jamais de l'identité de la source » (`deriveButtons`/`enabledButtons`) ; vocabulaire de **filtres/tri** aligné sur `buildMediaListQuery` (`filename_search`, `prompt_search`, `workflow_search`, `tags`, `subfolders` `root`/`trashcan`, `kind`, `status`, `from`/`to`, `favorite` tri-état, `sort`, `page`, `limit`) → `buildQuery` + `queryToPairs`, **union fermée des 6 tris serveur** avec sous-ensemble déclaré par provider et repli sur le défaut ; **dispatch d'action null-safe** (action absente / capacité `false` → `null`, jamais d'exception) + `defineSource` |
 | qrcode     | `js/holaf-qrcode.js` | 0.1.0 | ✅ prête | Générateur de QR codes **AUTO-HÉBERGÉ** (zéro dépendance, zéro requête réseau) : ISO/IEC 18004 mode byte UTF-8, versions 1-40, correction L/M/Q/H, masque par pénalités, rendu SVG (1 path)/canvas/dataURL |
 | imageeditor | `js/holaf-image-editor.js` | 0.1.0 | ✅ prête | **Noyau de calcul PUR** d'un éditeur d'image (aucun DOM, aucun réseau, aucune clé i18n) : schéma `.edt` v2 repris tel quel + migration idempotente, `validateEdits` à codes stables, `buildPipeline` (passes tonales ordonnées puis effets spatiaux, crop en dernier), `resolveCrop`, spécification normative tranchée (arrondi half-up, Rec.601, pivot 128) et `PARITY_SPEC`/`PARITY_CASES` pour la parité JS↔Python |
+| imagegen   | `js/holaf-imagegen.js` | 0.1.0 | ✅ prête | **Panneau « générer une image »**, purement interface et générique : champ scène (textarea), sélecteurs format/style **injectés**, bouton Générer, bouton Annuler, statut (`role=status`), erreur (`role=alert`), résultat (image + légende + bouton Ouvrir optionnel). **Cœur PUR** (`STATES`, `normalizeOptions`, `createState`, `reduce(state, action)`, `canGenerate`, `composeRequest(state, {compose})`, `normalizeResult`, `normalizeError`) + rendu DOM `HolafImagegen.create(container, options)` → `{ getState, setState, setScene/setFormat/setWorkflow, setResult, setError, cancel, reset, getRequest, focusScene, on/off, destroy }`. États `idle` → `running` → `ready` \| `error` ; formulaire **verrouillé** pendant `running` ; résultat/erreur **périmé** ignoré (`AbortSignal` par génération, aborté par Annuler/`destroy`) ; aucun `innerHTML`, CSS scopé `.holaf-imagegen-*` avec repli hex, `getCss()`/`setStyleNonce`. Un seul callback métier : `onGenerate(request, { signal, state })` (Promise, objet, ou rien = l'hôte pilote) |
 | charts     | `js/holaf-charts.js` | 0.5.0 | ✅ prête | Graphiques **SVG NATIFS** (`createElementNS`, zéro dépendance runtime, aucun canvas) : `barsStacked` / `stackedArea` / `lines` / `hbars` / `pie`, chacun rendant un handle `{ el, svg, update(next), destroy() }` où `update()` re-rend SANS recréer le `<svg>` ; repère en **unités viewBox** (net sous un `zoom` CSS de l'hôte), couleurs par `var(--hc-*, …)` avec repli hex, `legend` (top/bottom/left/right), `tooltip` opt-in, `area`/`points`/`smooth` sur `lines`, `fontSizePx`, CSS scopé `getCss()` + `injectStyles` |
 | chatturn   | `js/chat/holaf-chat-turn.js` | 0.1.0 | ✅ prête | **Machine à états d'un tour de chat**, purement temporelle (aucun fetch, aucun DOM, aucune liste de messages) : états `idle`/`streaming`/`stalled`/`retrying`/`aborted`/`error`/`settled`, transition interdite = no-op `false` (jamais d'exception), watchdog d'inactivité (45 000 ms), phases thinking/generating/tool/routing, reprises `retryStart`/`retryEnd`, `computeRetryModel`, `estimateTokens`, `onChange(state, prev, event)` |
 | chatmarkdown | `js/chat/holaf-chat-markdown.js` | 0.1.0 | ✅ prête | **Parseur Markdown INCRÉMENTAL** + rendu HTML string sûr (zéro DOM, zéro CSS, zéro dépendance) : `createBlockParser().push(delta)` n'émet que les blocs **nouveaux et COMPLETS**, `flush()`/`toBlocks`/`tokenizeInline`/`renderBlocks`/`toHtml` ; sûreté normative (`safeUrl` n'autorise que http/https/mailto/tel/#ancre, `isSafeImageSrc`, tout texte échappé), parité de rendu avec Blobby |
@@ -85,7 +86,7 @@ Grâce à ça, le script `holaf` sait :
 | chatblock  | `js/chat/holaf-chat-block.js` | 0.1.0 | ✅ prête | **Blocs NON TEXTUELS** d'un fil de chat (image, fichier, capture d'écran, accusé) : cœur pur `categorizeAttachment`/`formatBytes`, rendu `createImageBlock`/`createFileBlock`/`createAckBlock`/`createScreenshotBlock` — tout en `textContent` (aucun `innerHTML`), aucune visionneuse (l'hôte branche `onOpen`), classes injectées, CSS scopé optionnel |
 | chatactions | `js/chat/holaf-chat-actions.js` | 0.1.0 | ✅ prête | **Actions PAR MESSAGE** d'un fil de chat : cœur pur `availableActions(message, {…})` (une action impossible est **désactivée avec sa raison**, jamais retirée en silence), réactions et `menuPlacement` repris **verbatim** de Yuki, barre DOM `createMessageActions` (bouton par action, menu de réactions créé au premier ouvert, clavier Flèches/Home/End/Échap), CSS scopé `getCss()`/`ensureCss` |
 
-> 29 briques au total (17 dans `js/`, 11 dans `js/chat/`, 1 dans `python/`) : modal · toast · fetch · viewport · notify · color · tokens · ambient · icons · collection · thumbcache · virtualgrid · lightbox · infopane · gallery · qrcode · imageeditor · charts · chatturn · chatmarkdown · chatscroll · chatcontextbar · chatdiscussions · toolchip · statusline · error · chatcomposer · chatblock · chatactions
+> 30 briques au total (18 dans `js/`, 11 dans `js/chat/`, 1 dans `python/`) : modal · toast · fetch · viewport · notify · color · tokens · ambient · icons · collection · thumbcache · virtualgrid · lightbox · infopane · gallery · qrcode · imageeditor · imagegen · charts · chatturn · chatmarkdown · chatscroll · chatcontextbar · chatdiscussions · toolchip · statusline · error · chatcomposer · chatblock · chatactions
 
 ## Convention — trouver une icône (brique `icons`)
 
@@ -202,6 +203,30 @@ Les briques CSS-injectantes — **modal** et **toast** aux premiers rangs — ex
 > Les helpers (`HolafModal.alert/confirm/prompt/busy`,
 > `HolafToast.success/error/…`) acceptent aussi `injectStyles` dans leurs
 > options et le transmettent à l'ouverture.
+
+## Nouveautés v0.10
+
+### HolafImagegen 0.1.0 — panneau « générer une image »
+
+Nouvelle brique : le **panneau** qui pilote une génération d'image côté hôte —
+scène, format, style (les « workflows » de l'hôte), bouton Générer, états
+`idle`/`running`/`ready`/`error`, image de résultat. La brique ne connaît **ni
+le transport, ni les workflows, ni le stockage** : l'hôte fournit les listes
+et **un seul callback** `onGenerate(request, { signal, state })`.
+
+- **Cœur pur** testable sans DOM (`reduce`, `canGenerate`, `composeRequest`,
+  `normalizeOptions`, `normalizeResult`, `normalizeError`) : action refusée =
+  **identité** (jamais d'exception), formulaire **verrouillé** pendant
+  `running`, résultat/erreur **périmé** ignoré (`AbortSignal` par génération).
+- `HolafImagegen.create(container, options)` → handle `{ getState, setState,
+  setScene/setFormat/setWorkflow, setResult, setError, cancel, reset,
+  getRequest, focusScene, on/off, destroy }`.
+- Aucun `innerHTML`, CSS scopé `.holaf-imagegen-*`, variables `--hg-*` avec
+  **repli hex** (token `--holaf-*` puis hex), spinner désactivé sous
+  `prefers-reduced-motion`, `getCss()`/`configure({ injectStyles })`/
+  `setStyleNonce(nonce)` pour les hôtes à CSP stricte.
+
+Voir [`js/README-holaf-imagegen.md`](js/README-holaf-imagegen.md).
 
 ## Nouveautés v0.9
 
