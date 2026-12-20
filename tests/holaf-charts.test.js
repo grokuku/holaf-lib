@@ -133,7 +133,7 @@ describe("HolafCharts — structure du SVG", () => {
         expect(typeof handle.update).toBe("function");
         expect(typeof handle.destroy).toBe("function");
         expect(handle.type).toBe("hbars");
-        expect(handle.version).toBe("0.5.0");
+        expect(handle.version).toBe("0.6.0");
         expect(handle.version).toBe(HolafCharts.version);
     });
 
@@ -3045,3 +3045,283 @@ describe("HolafCharts.lines — aire, marqueurs, lissage (0.5.0)", () => {
         expect(areas.map((a) => Number(a.getAttribute("data-s")))).toEqual([0, 1]);
     });
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 0.6.0 — BARRES GROUPÉES (`barsGrouped`) : plusieurs séries côte à côte,
+// `null` = aucune barre, plafond d'échelle (`yCap`) ⇒ troncature en dents de
+// scie + valeur réelle + entrée de légende.
+// ═══════════════════════════════════════════════════════════════════════════
+describe("HolafCharts.barsGrouped — barres groupées (0.6.0)", () => {
+    const HEURES = ["08h", "09h", "10h", "11h"];
+    const barNodes = (container) =>
+        Array.from(container.querySelectorAll(".holaf-chart__bar")).filter(
+            (node) => node.tagName.toLowerCase() === "rect"
+        );
+    const clippedNodes = (container) =>
+        Array.from(container.querySelectorAll(".holaf-chart__bar--clipped"));
+    const clippedLabels = (container) =>
+        Array.from(container.querySelectorAll(".holaf-chart__value--clipped"));
+
+    it("dessine une barre par série ET par catégorie, côte à côte dans la bande", () => {
+        const { container, handle } = make(HolafCharts.barsGrouped, {
+            labels: HEURES,
+            series: [
+                { name: "moyenne", tone: "ok", values: [10, 20, 10, 20] },
+                { name: "maximum", tone: "warn", values: [20, 40, 20, 40] },
+            ],
+        });
+        const bars = barNodes(container);
+        expect(bars.length).toBe(8); // 4 catégories × 2 séries
+        const geo = handle.geometry;
+        for (let i = 0; i < 4; i++) {
+            const pair = bars.filter((b) => Number(b.getAttribute("data-i")) === i);
+            expect(pair.length).toBe(2);
+            const [gauche, droite] = pair;
+            expect(Number(gauche.getAttribute("data-s"))).toBe(0);
+            expect(Number(droite.getAttribute("data-s"))).toBe(1);
+            // Série 0 à GAUCHE, série 1 à DROITE, même largeur, dans la bande.
+            expect(num(gauche, "x")).toBeLessThan(num(droite, "x"));
+            expect(num(gauche, "width")).toBeCloseTo(num(droite, "width"), 3);
+            const bandX0 = geo.x0 + geo.band * i;
+            expect(num(gauche, "x")).toBeGreaterThanOrEqual(bandX0 - 0.01);
+            expect(num(droite, "x") + num(droite, "width")).toBeLessThanOrEqual(
+                bandX0 + geo.band + 0.01
+            );
+            // Le groupe est CENTRÉ dans sa bande.
+            const gaucheEdge = num(gauche, "x");
+            const droiteEdge = num(droite, "x") + num(droite, "width");
+            expect(Math.abs((gaucheEdge + droiteEdge) / 2 - (bandX0 + geo.band / 2))).toBeLessThan(0.05);
+        }
+        // Hauteurs proportionnelles à value / scale.max, et même ligne de base.
+        const scaleMax = handle.scale.max;
+        for (const b of bars) {
+            const i = Number(b.getAttribute("data-i"));
+            const s = Number(b.getAttribute("data-s"));
+            const v = s === 0 ? [10, 20, 10, 20][i] : [20, 40, 20, 40][i];
+            expect(num(b, "height")).toBeCloseTo((v / scaleMax) * geo.plotH, 1);
+            expect(num(b, "y") + num(b, "height")).toBeCloseTo(geo.y1, 1);
+        }
+        // Couleur = ton de CHAQUE série.
+        expect(bars.filter((b) => b.getAttribute("data-s") === "0")[0].getAttribute("fill")).toBe(
+            toneChain("ok")
+        );
+        expect(bars.filter((b) => b.getAttribute("data-s") === "1")[0].getAttribute("fill")).toBe(
+            toneChain("warn")
+        );
+    });
+
+    it("`null` = TROU : aucune barre dessinée (jamais une barre de 0)", () => {
+        const { container } = make(HolafCharts.barsGrouped, {
+            labels: HEURES,
+            series: [
+                { name: "moyenne", tone: "ok", values: [10, null, 10, null] },
+                { name: "maximum", tone: "warn", values: [20, null, 20, null] },
+            ],
+        });
+        const bars = barNodes(container);
+        expect(bars.length).toBe(4); // seulement les 2 catégories pleines
+        const indices = bars.map((b) => Number(b.getAttribute("data-i"))).sort();
+        expect(indices).toEqual([0, 0, 2, 2]);
+        // Aucun rectangle de hauteur NÉGLIGEABLE ne vient masquer un trou.
+        bars.forEach((b) => expect(num(b, "height")).toBeGreaterThan(0));
+        expect(clippedNodes(container).length).toBe(0);
+    });
+
+    it("`yCap` plafonne l'échelle : graduations régulières jusqu'au plafond", () => {
+        const { container, handle } = make(HolafCharts.barsGrouped, {
+            labels: HEURES,
+            series: [{ name: "max", tone: "warn", values: [1000, 30, 1000, 1000] }],
+            yCap: 60000,
+            ticks: 6,
+            format: (v) => String(v / 1000) + " s",
+        });
+        expect(handle.scale.max).toBe(60000);
+        expect(handle.scale.step).toBe(10000);
+        expect(handle.scale.intervals).toBe(6);
+        expect(yTickLabels(container)).toEqual(["0 s", "10 s", "20 s", "30 s", "40 s", "50 s", "60 s"]);
+        // Une valeur SOUS le plafond reste une barre normale, à sa hauteur.
+        const bars = barNodes(container);
+        expect(bars.length).toBe(4);
+        expect(clippedNodes(container).length).toBe(0);
+        const bas = bars.find((b) => Number(b.getAttribute("data-i")) === 1);
+        expect(num(bas, "height")).toBeCloseTo((30 / 60000) * handle.geometry.plotH, 1);
+    });
+
+    it("plafond dépassé : barre TRONQUÉE (dents de scie) + valeur réelle « ↑ » au-dessus", () => {
+        const { container, handle } = make(HolafCharts.barsGrouped, {
+            labels: ["06h", "07h"],
+            series: [
+                { name: "moyenne", tone: "ok", values: [6100, 1000] },
+                { name: "maximum", tone: "warn", values: [400000, 2000] },
+            ],
+            yCap: 60000,
+            format: (v) => (v >= 1000 ? v / 1000 + " s" : String(v)),
+            legend: true,
+        });
+        // La valeur hors plafond n'est PAS un rectangle : c'est un polygone.
+        const bars = barNodes(container);
+        expect(bars.length).toBe(3); // 3 barres normales sur 4 données
+        const clipped = clippedNodes(container);
+        expect(clipped.length).toBe(1);
+        expect(clipped[0].tagName.toLowerCase()).toBe("polygon");
+        expect(clipped[0].getAttribute("data-clipped")).toBe("true");
+        expect(clipped[0].getAttribute("data-i")).toBe("0");
+        expect(clipped[0].getAttribute("data-s")).toBe("1");
+        expect(clipped[0].getAttribute("fill")).toBe(toneChain("warn"));
+        // Sept sommets : montants, dents de scie, base (jamais hors du cadre).
+        const pts = clipped[0].getAttribute("points").trim().split(/\s+/).map((p) => p.split(",").map(Number));
+        expect(pts.length).toBe(7);
+        const geo = handle.geometry;
+        for (const [x, y] of pts) {
+            expect(x).toBeGreaterThanOrEqual(geo.x0 - 0.01);
+            expect(x).toBeLessThanOrEqual(geo.x1 + 0.01);
+            expect(y).toBeGreaterThanOrEqual(geo.y0 - 0.01);
+            expect(y).toBeLessThanOrEqual(geo.y1 + 0.01);
+        }
+        // Sommets en dents de scie : le 4ᵉ point (milieu) est plus HAUT que ses voisins.
+        expect(pts[3][1]).toBeLessThan(pts[2][1]);
+        expect(pts[3][1]).toBeLessThan(pts[4][1]);
+        // Étiquette de la valeur RÉELLE (pas du plafond), avec la flèche.
+        const labels = clippedLabels(container);
+        expect(labels.length).toBe(1);
+        expect(labels[0].textContent).toBe("400 s ↑");
+        expect(labels[0].getAttribute("fill")).toBe(toneChain("warn"));
+        expect(num(labels[0], "y")).toBeLessThanOrEqual(geo.y0 + spec0CutGap(handle));
+        // La légende DIT que l'échelle est plafonnée.
+        const legend = Array.from(container.querySelectorAll(".holaf-chart__legend-label")).map(
+            (n) => n.textContent
+        );
+        expect(legend.length).toBe(3); // 2 séries + la note de plafond
+        expect(legend[2]).toContain("échelle plafonnée à");
+        expect(legend[2]).toContain("coupée");
+        // aria-label : type + plafond annoncés.
+        expect(handle.svg.getAttribute("aria-label")).toContain("Barres groupées");
+        expect(handle.svg.getAttribute("aria-label")).toContain("échelle plafonnée à");
+    });
+    // Le sommet des dents de scie tombe sous le haut du tracé (place de l'étiquette).
+    function spec0CutGap(handle) {
+        return handle.spec.font.value * 2;
+    }
+
+    it("sans `yCap` : aucune troncature, échelle ronde habituelle, légende = séries seules", () => {
+        const { container, handle } = make(HolafCharts.barsGrouped, {
+            labels: ["a", "b"],
+            series: [{ name: "s", tone: "ok", values: [10, 400] }],
+            legend: true,
+        });
+        expect(clippedNodes(container).length).toBe(0);
+        expect(clippedLabels(container).length).toBe(0);
+        expect(handle.scale.max).toBeGreaterThanOrEqual(400);
+        const legend = Array.from(container.querySelectorAll(".holaf-chart__legend-label")).map(
+            (n) => n.textContent
+        );
+        expect(legend).toEqual(["s"]);
+        // Toutes les valeurs sont des rectangles.
+        expect(barNodes(container).length).toBe(2);
+    });
+
+    it("deux étiquettes de troncature ne se chevauchent jamais", () => {
+        // 40 catégories : la bande (≈ 23 unités) est plus étroite que
+        // l'étiquette (« 400 s ↑ » ≈ 39 unités) — trois barres coupées de suite.
+        const many = Array.from({ length: 40 }, (_, i) => "h" + i);
+        const { container } = make(HolafCharts.barsGrouped, {
+            labels: many,
+            series: [
+                { name: "max", tone: "warn", values: many.map((_, i) => (i < 3 ? 400000 : 10)) },
+            ],
+            yCap: 60000,
+            format: (v) => "400 s",
+        });
+        expect(clippedNodes(container).length).toBe(3);
+        const labels = clippedLabels(container);
+        // Les catégories sont voisines : une seule étiquette trouve sa place.
+        expect(labels.length).toBe(1);
+        // Aucune étiquette hors du cadre.
+        const geo = { x0: 54, x1: 984 };
+        labels.forEach((n) => {
+            const x = num(n, "x");
+            expect(x).toBeGreaterThanOrEqual(geo.x0);
+            expect(x).toBeLessThanOrEqual(geo.x1);
+        });
+    });
+
+    it("options habituelles : légende, infobulle (trous absents), fontSizePx, update sans recréer le <svg>", () => {
+        const { container, handle, svg } = make(HolafCharts.barsGrouped, {
+            labels: HEURES,
+            series: [
+                { name: "moyenne", tone: "ok", values: [10, null, 30, 40] },
+                { name: "maximum", tone: "warn", values: [20, null, 60, 80] },
+            ],
+            unit: "ms",
+            legend: true,
+            tooltip: true,
+            fontSizePx: 11,
+        });
+        const legend = Array.from(container.querySelectorAll(".holaf-chart__legend-label")).map(
+            (n) => n.textContent
+        );
+        expect(legend).toEqual(["moyenne", "maximum"]);
+        // Infobulle : une ligne par série FINIE à l'index ; un trou = aucune ligne.
+        const contenu = handle.spec.tooltip;
+        expect(contenu).not.toBe(null);
+        const full = tooltipOf(handle, 0);
+        expect(full).toContain("moyenne");
+        expect(full).toContain("maximum");
+        const trou = tooltipOf(handle, 1);
+        expect(trou).toBe("");
+        // fontSizePx : les libellés sont convertis en unités viewBox.
+        expect(num(container.querySelector(".holaf-chart__label--y"), "font-size")).toBe(11);
+        // update() : MÊME <svg>, contenu remplacé.
+        const before = handle.renderCount;
+        handle.update({ series: [{ name: "moyenne", tone: "ok", values: [5, 5, 5, 5] }] });
+        expect(handle.renderCount).toBeGreaterThan(before);
+        expect(container.querySelector("svg")).toBe(svg);
+        expect(container.querySelectorAll("svg").length).toBe(1);
+        // Une seule série, un seul créneau : les barres occupent toute la bande.
+        expect(barNodes(container).length).toBe(4);
+    });
+
+    it("axe double de `lines` : libellés et sur-titres COLORÉS par série (0.6.0)", () => {
+        const { container } = make(HolafCharts.lines, {
+            labels: ["a", "b"],
+            series: [
+                { name: "moyenne", tone: "ok", values: [1, 2] },
+                { name: "maximum", tone: "warn", values: [100, 200] },
+            ],
+            axes: { left: "moyenne · ms", right: "maximum · ms" },
+        });
+        const axes = Array.from(container.querySelectorAll(".holaf-chart__axis--y"));
+        expect(axes.length).toBe(2);
+        const labelsOfAxis = (g) =>
+            Array.from(g.querySelectorAll(".holaf-chart__label--y")).map((n) => n.getAttribute("fill"));
+        // Axe gauche = ton de series[0], axe droit = ton de series[1].
+        expect(new Set(labelsOfAxis(axes[0]))).toEqual(new Set([toneChain("ok")]));
+        expect(new Set(labelsOfAxis(axes[1]))).toEqual(new Set([toneChain("warn")]));
+        const captions = Array.from(container.querySelectorAll(".holaf-chart__caption"));
+        expect(captions.map((c) => c.textContent)).toEqual(["moyenne · ms", "maximum · ms"]);
+        expect(captions.map((c) => c.getAttribute("fill"))).toEqual([
+            toneChain("ok"),
+            toneChain("warn"),
+        ]);
+        // Sans axe droit : encre habituelle (aucun changement pour les hôtes).
+        const simple = make(HolafCharts.lines, {
+            labels: ["a", "b"],
+            series: [{ name: "s", tone: "ok", values: [1, 2] }],
+        });
+        const fill = simple.container.querySelector(".holaf-chart__label--y").getAttribute("fill");
+        expect(fill).not.toBe(toneChain("ok"));
+    });
+});
+
+/** Texte d'infobulle de l'index `i` (chaîne vide si rien à montrer). */
+function tooltipOf(handle, i) {
+    const spec = handle.spec;
+    if (!spec || !spec.tooltip) return "";
+    const rows = [];
+    for (const serie of spec.series) {
+        const v = serie.clean[i];
+        if (typeof v !== "number") continue;
+        rows.push(serie.name + " : " + spec.format(v));
+    }
+    return rows.length ? spec.labelAt(i) + " — " + rows.join(" — ") : "";
+}

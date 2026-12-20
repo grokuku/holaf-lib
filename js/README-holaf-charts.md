@@ -1,23 +1,25 @@
-# HolafCharts — doc d'usage (brique holaf-lib v0.5.0)
+# HolafCharts — doc d'usage (brique holaf-lib v0.6.0)
 
 Graphiques **SVG natifs** (`createElementNS`), **zéro dépendance runtime**, aucun
-`<canvas>`, un seul fichier (`holaf-charts.js`). **Cinq** constructeurs, tous
+`<canvas>`, un seul fichier (`holaf-charts.js`). **Six** constructeurs, tous
 réutilisables par n'importe quel projet : la brique **ne connaît rien du métier**
 (pas d'endpoint, pas de fuseau, pas de libellé implicite — l'hôte fournit tout).
 
 ```js
 HolafCharts.barsStacked(el, { labels, series })   // barres empilées
+HolafCharts.barsGrouped(el, { labels, series, yCap })   // barres groupées (0.6.0)
 HolafCharts.stackedArea(el, { labels, series })   // aires empilées (1..2 séries)
 HolafCharts.lines(el,       { labels, series, axes })   // courbes
 HolafCharts.hbars(el,       { labels, values })   // barres horizontales
 HolafCharts.pie(el,         { labels, values })   // camembert / anneau (`donut`)
 ```
 
-Les cinq acceptent `colors` (couleur par barre / part), `legend` (légende
+Les six acceptent `colors` (couleur par barre / part), `legend` (légende
 HTML, **0.5.0** : `position` `"left"` / `"right"` = colonne à côté du
 graphique), `tooltip` (infobulle au survol, **0.3.0**) et `fontSizePx` (texte en
 pixels réels). `lines` accepte en plus **`area`**, **`points`** et **`smooth`**
 (aire sous la courbe, marqueurs de points, lissage — **0.5.0**, cf. §9 bis).
+`barsGrouped` accepte **`yCap`** (plafond d'échelle, cf. §9 ter).
 
 ---
 
@@ -64,7 +66,7 @@ Le graphique occupe la largeur du conteneur et se met à l'échelle tout seul
 
 ---
 
-## 3. Le handle (identique aux 5 constructeurs)
+## 3. Le handle (identique aux 6 constructeurs)
 
 | Membre | Rôle |
 | --- | --- |
@@ -439,6 +441,44 @@ HolafCharts.lines(el, {
 - Un **trou** (`null`) coupe la courbe : pas de lissage **au travers** du trou.
 - Un point **isolé** conserve sa sous-commande de longueur nulle
   (`linecap: round`) quelle que soit la tension.
+
+---
+
+## 9 ter. `barsGrouped` — barres groupées + plafond d'échelle (0.6.0)
+
+Plusieurs séries **côte à côte** dans la bande de chaque catégorie (séries[0] à
+gauche, puis à droite) — l'axe X porte les catégories (ex. les heures).
+
+```js
+HolafCharts.barsGrouped(el, {
+    labels: ["08h", "09h", "10h"],
+    series: [
+        { name: "moyenne", tone: "ok",   values: [4200, 5600, 3900] },
+        { name: "maximum", tone: "warn", values: [6100, 9200, 5400] },
+    ],
+    yCap: 60000,     // plafond d'échelle (optionnel)
+    ticks: 6,        // graduations régulières : yCap / ticks
+    unit: "ms",
+    legend: true,
+    tooltip: true,
+    fontSizePx: 11,
+});
+```
+
+- **`null` = trou** : aucune barre n'est dessinée pour cette série à cette
+  catégorie — **jamais une barre de 0** (une heure sans appel n'a rien à
+  montrer).
+- **`yCap`** (nombre > 0) : l'axe s'arrête **exactement** à cette valeur et les
+  graduations sont régulières (`yCap / ticks`). Toute valeur qui la dépasse est
+  **tronquée** : la barre devient un polygone à **sommet en dents de scie**, sa
+  **valeur réelle** est écrite au-dessus (`format(v) + " ↑"`) dans la couleur de
+  sa série, et une **entrée de légende** dit que l'échelle est plafonnée. Un pic
+  hors échelle reste donc lisible **et** honnête : il n'écrase plus l'axe, et sa
+  valeur réelle n'est jamais confondue avec le plafond.
+- **Sans `yCap`** : échelle « ronde » habituelle, aucune troncature.
+- Deux étiquettes de troncature ne se chevauchent jamais (la suivante est omise
+  si sa place est prise ; la donnée reste dans l'infobulle et l'aria-label).
+- `aria-label` : type + nombre de séries + maximum + plafond éventuel.
 
 ---
 

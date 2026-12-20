@@ -73,7 +73,7 @@ Grâce à ça, le script `holaf` sait :
 | qrcode     | `js/holaf-qrcode.js` | 0.1.0 | ✅ prête | Générateur de QR codes **AUTO-HÉBERGÉ** (zéro dépendance, zéro requête réseau) : ISO/IEC 18004 mode byte UTF-8, versions 1-40, correction L/M/Q/H, masque par pénalités, rendu SVG (1 path)/canvas/dataURL |
 | imageeditor | `js/holaf-image-editor.js` | 0.1.0 | ✅ prête | **Noyau de calcul PUR** d'un éditeur d'image (aucun DOM, aucun réseau, aucune clé i18n) : schéma `.edt` v2 repris tel quel + migration idempotente, `validateEdits` à codes stables, `buildPipeline` (passes tonales ordonnées puis effets spatiaux, crop en dernier), `resolveCrop`, spécification normative tranchée (arrondi half-up, Rec.601, pivot 128) et `PARITY_SPEC`/`PARITY_CASES` pour la parité JS↔Python |
 | imagegen   | `js/holaf-imagegen.js` | 0.1.0 | ✅ prête | **Panneau « générer une image »**, purement interface et générique : champ scène (textarea), sélecteurs format/style **injectés**, bouton Générer, bouton Annuler, statut (`role=status`), erreur (`role=alert`), résultat (image + légende + bouton Ouvrir optionnel). **Cœur PUR** (`STATES`, `normalizeOptions`, `createState`, `reduce(state, action)`, `canGenerate`, `composeRequest(state, {compose})`, `normalizeResult`, `normalizeError`) + rendu DOM `HolafImagegen.create(container, options)` → `{ getState, setState, setScene/setFormat/setWorkflow, setResult, setError, cancel, reset, getRequest, focusScene, on/off, destroy }`. États `idle` → `running` → `ready` \| `error` ; formulaire **verrouillé** pendant `running` ; résultat/erreur **périmé** ignoré (`AbortSignal` par génération, aborté par Annuler/`destroy`) ; aucun `innerHTML`, CSS scopé `.holaf-imagegen-*` avec repli hex, `getCss()`/`setStyleNonce`. Un seul callback métier : `onGenerate(request, { signal, state })` (Promise, objet, ou rien = l'hôte pilote) |
-| charts     | `js/holaf-charts.js` | 0.5.0 | ✅ prête | Graphiques **SVG NATIFS** (`createElementNS`, zéro dépendance runtime, aucun canvas) : `barsStacked` / `stackedArea` / `lines` / `hbars` / `pie`, chacun rendant un handle `{ el, svg, update(next), destroy() }` où `update()` re-rend SANS recréer le `<svg>` ; repère en **unités viewBox** (net sous un `zoom` CSS de l'hôte), couleurs par `var(--hc-*, …)` avec repli hex, `legend` (top/bottom/left/right), `tooltip` opt-in, `area`/`points`/`smooth` sur `lines`, `fontSizePx`, CSS scopé `getCss()` + `injectStyles` |
+| charts     | `js/holaf-charts.js` | 0.6.0 | ✅ prête | Graphiques **SVG NATIFS** (`createElementNS`, zéro dépendance runtime, aucun canvas) : `barsStacked` / **`barsGrouped`** / `stackedArea` / `lines` / `hbars` / `pie`, chacun rendant un handle `{ el, svg, update(next), destroy() }` où `update()` re-rend SANS recréer le `<svg>` ; repère en **unités viewBox** (net sous un `zoom` CSS de l'hôte), couleurs par `var(--hc-*, …)` avec repli hex, `legend` (top/bottom/left/right), `tooltip` opt-in, `area`/`points`/`smooth` sur `lines`, `fontSizePx`, CSS scopé `getCss()` + `injectStyles`. **0.6.0** : `barsGrouped` — plusieurs séries **côte à côte** par catégorie, **`null` = aucune barre** (jamais un 0), **`yCap`** = échelle linéaire **plafonnée** (barre au-delà **tronquée en dents de scie** + valeur réelle `↑` + entrée de légende « échelle plafonnée ») ; et, sur `lines` à **axe double**, libellés d'axe et sur-titres **colorés par série** |
 | chatturn   | `js/chat/holaf-chat-turn.js` | 0.1.0 | ✅ prête | **Machine à états d'un tour de chat**, purement temporelle (aucun fetch, aucun DOM, aucune liste de messages) : états `idle`/`streaming`/`stalled`/`retrying`/`aborted`/`error`/`settled`, transition interdite = no-op `false` (jamais d'exception), watchdog d'inactivité (45 000 ms), phases thinking/generating/tool/routing, reprises `retryStart`/`retryEnd`, `computeRetryModel`, `estimateTokens`, `onChange(state, prev, event)` |
 | chatmarkdown | `js/chat/holaf-chat-markdown.js` | 0.1.0 | ✅ prête | **Parseur Markdown INCRÉMENTAL** + rendu HTML string sûr (zéro DOM, zéro CSS, zéro dépendance) : `createBlockParser().push(delta)` n'émet que les blocs **nouveaux et COMPLETS**, `flush()`/`toBlocks`/`tokenizeInline`/`renderBlocks`/`toHtml` ; sûreté normative (`safeUrl` n'autorise que http/https/mailto/tel/#ancre, `isSafeImageSrc`, tout texte échappé), parité de rendu avec Blobby |
 | chatscroll | `js/chat/holaf-chat-scroll.js` | 0.1.0 | ✅ prête | **Suivi du bas** d'un fil de chat + bouton « aller en bas » instanciable : décision **PURE** de pin/unpin (une croissance de contenu ne décroche JAMAIS, seul un geste **utilisateur** explicite décroche), seuils 80/48/12 px, hystérésis anti-clignotement, `createScrollController({container, button?, labels?, …})`, CSS scopé `.holaf-chat-scroll-*` |
@@ -203,6 +203,22 @@ Les briques CSS-injectantes — **modal** et **toast** aux premiers rangs — ex
 > Les helpers (`HolafModal.alert/confirm/prompt/busy`,
 > `HolafToast.success/error/…`) acceptent aussi `injectStyles` dans leurs
 > options et le transmettent à l'ouverture.
+
+## Nouveautés v0.11
+
+### HolafCharts 0.5.0 → 0.6.0 — `barsGrouped` (barres groupées + plafond d'échelle)
+
+Nouveau constructeur **`HolafCharts.barsGrouped(el, { labels, series, yCap })`** :
+plusieurs séries **côte à côte** dans la bande de chaque catégorie (séries[0] à
+gauche, puis à droite). **`null` = aucune barre** pour cette série à cette
+catégorie — jamais une barre de 0. **`yCap`** plafonne l'échelle : au-delà, la
+barre est **tronquée** (sommet en **dents de scie**), sa **valeur réelle** est
+écrite au-dessus (`format(v) + " ↑"`) et la **légende** dit que l'échelle est
+plafonnée. Sans `yCap`, échelle ronde habituelle et aucune troncature.
+Sur `lines` à **axe double**, les libellés d'axe et les sur-titres prennent la
+**couleur de leur série**. Aucun type existant ne change de rendu.
+
+Voir [`js/README-holaf-charts.md`](js/README-holaf-charts.md) (§9 ter).
 
 ## Nouveautés v0.10
 
