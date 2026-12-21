@@ -115,8 +115,55 @@ describe("liste des icônes", () => {
         }
     });
 
-    it("list() compte 131 icônes (114 en v0.1.7 + 17 en v0.1.8)", () => {
-        expect(HolafIcons.list().length).toBe(131);
+    it("list() contient les icônes ajoutées en v0.1.10 (migration PEH)", () => {
+        const names = HolafIcons.list();
+        for (const n of [
+            "activity", "alert-circle", "arrow-up-down", "ellipsis", "film",
+            "house", "list-ordered", "menu", "rotate-ccw", "trending-down",
+            "x-circle", "zap",
+        ]) {
+            expect(names).toContain(n);
+        }
+    });
+
+    it("list() compte 143 icônes (131 en v0.1.9 + 12 en v0.1.10)", () => {
+        expect(HolafIcons.list().length).toBe(143);
+    });
+});
+
+describe("icônes v0.1.10 — tracés Lucide repris à l'identique (ISC, via icons0.dev)", () => {
+    const NEW_NAMES_0110 = [
+        "activity", "alert-circle", "arrow-up-down", "ellipsis", "film",
+        "house", "list-ordered", "menu", "rotate-ccw", "trending-down",
+        "x-circle", "zap",
+    ];
+
+    it("les 12 nouvelles icônes rendent un SVG trait valide", () => {
+        for (const n of NEW_NAMES_0110) {
+            const svg = HolafIcons.get(n);
+            expect(svg).toMatch(/^<svg/);
+            expect(svg).toContain('stroke="currentColor"');
+            expect(svg).toContain('stroke-width="2"');
+            expect(svg).toContain('fill="none"');
+            expect(svg).toContain('viewBox="0 0 24 24"');
+            expect(svg).toMatch(/<(path|polygon|line|polyline|circle|rect) /);
+        }
+    });
+
+    it("aucun attribut de présentation dupliqué dans le corps (wrapper unique)", () => {
+        for (const n of NEW_NAMES_0110) {
+            const svg = HolafIcons.get(n);
+            expect(svg.match(/stroke-width=/g)).toHaveLength(1);
+            expect(svg.match(/fill=/g)).toHaveLength(1);
+        }
+    });
+
+    it("tracés clés : alert-circle = circle-alert, x-circle = circle-x, ellipsis = 3 points", () => {
+        expect(HolafIcons.get("alert-circle")).toContain('d="M12 8v4m0 4h.01"');
+        expect(HolafIcons.get("x-circle")).toContain('d="m15 9l-6 6m0-6l6 6"');
+        expect(HolafIcons.get("ellipsis").match(/<circle /g)).toHaveLength(3);
+        expect(HolafIcons.get("film")).toContain('d="M7 3v18M3 7.5h4');
+        expect(HolafIcons.get("menu")).toContain('d="M4 5h16M4 12h16M4 19h16"');
     });
 });
 

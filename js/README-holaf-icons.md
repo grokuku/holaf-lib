@@ -1,4 +1,4 @@
-# HolafIcons — doc d'usage (brique holaf-lib v0.1.9)
+# HolafIcons — doc d'usage (brique holaf-lib v0.1.10)
 
 Set d'icônes SVG en **trait** (style « feather »), destiné aux widgets Homy
 (frame, link, clock, image, search, notes, weather, …) qui n'utilisent
@@ -62,12 +62,16 @@ import { HolafIcons } from "./vendor/holaf/holaf-icons.js";
 `clipboard-list` · `file-plus` ·
 `bot` · `cable` · `hard-drive` · `plug` · `rocket` · `webhook` ·
 `layout-grid` · `list` · `message-circle` · `panel-right` · `square-pen` ·
-`refresh-cw` · `trash-2`
+`refresh-cw` · `trash-2` ·
+`activity` · `alert-circle` · `arrow-up-down` · `ellipsis` · `film` · `house` ·
+`list-ordered` · `menu` · `rotate-ccw` · `trending-down` · `x-circle` · `zap`
 
-> **131 icônes** au total. `HolafIcons.list()` retourne ce tableau (dans l'ordre
+> **143 icônes** au total. `HolafIcons.list()` retourne ce tableau (dans l'ordre
 > de définition). Les 17 dernières sont les ajouts **v0.1.8** (migration
 > d'icônes de Docky), tracés **Lucide** (ISC) sous leurs noms **canoniques**
-> — voir §7. Les 21 précédentes sont les ajouts **v0.1.7** (migration
+> — voir §7. Les 12 dernières sont les ajouts **v0.1.10** (migration PEH,
+> tracés Lucide ISC sous noms historiques/canoniques — voir §7). Les 21
+> précédentes sont les ajouts **v0.1.7** (migration
 > d'icônes d'AI-Helper), tracés **Lucide** (ISC) — voir §7.
 >
 > Attention : `loader` a changé de **tracé** en 0.1.8 (étoile 12 rayons,
@@ -270,6 +274,21 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ---
 
 ## 7. Version
+
+- **0.1.10** — +12 icônes pour la **migration d'icônes de PEH** : `activity`,
+`alert-circle`, `arrow-up-down`, `ellipsis`, `film`, `house`, `list-ordered`,
+`menu`, `rotate-ccw`, `trending-down`, `x-circle`, `zap`. Tracés **repris à
+l'identique de la collection Lucide** (licence **ISC** — Lucide Contributors,
+portions Feather MIT ; texte au §5), **sourcés via l'API de
+[icons0.dev](https://icons0.dev/)** : `GET /api/icons?q=lucide:<nom>` → champ
+`body`, puis retrait du `<g>` englobant et des attributs de présentation
+(aucune géométrie modifiée). Correspondances de noms : `alert-circle` ←
+`lucide:circle-alert`, `ellipsis` ← `lucide:ellipsis` (ex `more-horizontal`),
+`house` ← `lucide:house` (ex `home`), `x-circle` ← `lucide:circle-x` — noms
+alignés sur les conventions existantes de la brique (`check-circle`,
+`alert-triangle`). Aucun nom déjà présent, aucun repli Feather. Compte :
+**131 → 143** icônes. En-tête + `const VERSION` + `manifest.json` + tableau
+`icons` de `README.md` racine synchronisés (règle du §6, étape 5).
 
 - **0.1.8** — +17 icônes pour la **migration d'icônes de Docky** :
 `chart-column`, `rotate-ccw-clock`, `clipboard-list`, `file-plus`, `bot`,
