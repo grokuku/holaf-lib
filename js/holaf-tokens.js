@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * Holaf UI — Brique HolafTokens · version 0.6.0
+ * Holaf UI — Brique HolafTokens · version 0.7.0
  * ─────────────────────────────────────────────────────────────────────────────
  * BRIQUE « FONDATION » — les tokens CSS de PAGE.
  *
@@ -178,7 +178,7 @@
 const HolafTokens = (function () {
     "use strict";
 
-    const VERSION = "0.6.0";
+    const VERSION = "0.7.0";
 
     // Préfixe RÉSERVÉ : toutes les variables posées sont sous --holaf-*.
     const PREFIX = "--holaf-";
@@ -189,6 +189,15 @@ const HolafTokens = (function () {
     let appliedVars = null;      // dernières variables posées (clés --holaf-*)
     let initialized = false;     // le preset initial par défaut a-t-il été posé ?
     let explicitChoice = false;  // l'hôte a-t-il choisi lui-même ?
+    // 0.7.0 — OPT-OUT de l'application automatique au chargement.
+    // DÉFAUT inchangé : `true` (la brique pose le preset initial sur :root).
+    // L'hôte qui veut la charger SANS repeindre la page peut :
+    //   • appeler `HolafTokens.configure({ autoRoot: false })` (avant
+    //     l'évaluation si possible — sinon avant tout usage), ou
+    //   • poser `data-holaf-auto="false"` sur <html> (ou sur la balise
+    //     <script> qui charge la brique).
+    let autoRoot = null;         // null = pas encore configuré (on lit le DOM)
+    let autoRootBlocked = false; // configure({autoRoot:false}) a été appelé
     // POSSESSION D'ENSEMBLE (correctif 0.3.0) : toutes les clés --holaf-* que
     // la brique a posées AU MOINS UNE FOIS. Seules celles-ci sont purgées ; une
     // variable posée hors brique n'entre jamais dans ce set.
@@ -803,7 +812,7 @@ const HolafTokens = (function () {
     // Posé au chargement de la brique, UNIQUEMENT si l'hôte n'a pas déjà fait
     // un choix explicite (donc jamais après un setTheme/setTokens/applyPalette).
     function ensureInitial() {
-        if (initialized || explicitChoice) return;
+        if (initialized || explicitChoice || autoRootBlocked) return;
         let preset = "light";
         if (typeof window !== "undefined" && window.matchMedia &&
             window.matchMedia("(prefers-color-scheme: dark)").matches) {
@@ -1062,29 +1071,60 @@ const HolafTokens = (function () {
         return "rgba(" + c[0] + ", " + c[1] + ", " + c[2] + ", " + av + ")";
     }
 
-    // ─── Injection CSS minimale (une seule fois) ────────────────────────────
-    // La brique ne rend rien : le CSS injecté est un simple repère documentant
-    // que les variables proviennent du JS, rien de scopé. Guard idempotent.
-    const CSS_ID = "holaf-tokens-style";
-    function ensureCss() {
-        if (typeof document === "undefined") return;
-        if (document.getElementById(CSS_ID)) return;
-        const style = document.createElement("style");
-        style.id = CSS_ID;
-        style.textContent =
-            "/* HolafTokens (FONDATION) : les variables --holaf-* sont posées " +
-            "sur :root par cette brique (JS), aucune règle scopée nécessaire " +
-            "— la brique est sans rendu. */";
-        const head = document.head || document.documentElement;
-        if (head) head.appendChild(style);
+    // ─── Opt-out de l'application automatique (0.7.0) ───────────────────────
+    // La brique pose un preset initial sur :root dès son évaluation — un
+    // effet de bord que l'hôte peut DÉSARMER (sans changer le défaut) :
+    //   • attribut `data-holaf-auto="false"` sur <html> ou sur la balise
+    //     <script> qui charge la brique ;
+    //   • API `HolafTokens.configure({ autoRoot: false })`.
+    // Note : l'API arrive trop tard pour l'évaluation du module — d'où
+    // l'attribut. Le défaut (auto) reste INCHANGÉ pour ne rien casser.
+    function autoRootFromDom() {
+        if (typeof document === "undefined") return true;
+        const html = document.documentElement;
+        if (html && html.getAttribute &&
+            String(html.getAttribute("data-holaf-auto")).toLowerCase() === "false") return false;
+        // La balise <script> qui a chargé ce fichier (dernier script en cours
+        // d'exécution : `document.currentScript`).
+        const cs = document.currentScript;
+        if (cs && cs.getAttribute &&
+            String(cs.getAttribute("data-holaf-auto")).toLowerCase() === "false") return false;
+        return true;
+    }
+
+    function isAutoRootEnabled() {
+        if (autoRoot !== null) return autoRoot;
+        return autoRootFromDom();
+    }
+
+    /**
+     * Réglages de la brique (0.7.0).
+     * @param {object} opts
+     * @param {boolean} [opts.autoRoot] faux = ne PAS poser de presets sur :root
+     *        au chargement (sans changer : les setTheme/setTokens explicites
+     *        continuent de fonctionner). Retourne l'état résolu.
+     * @returns {{ autoRoot: boolean }}
+     */
+    function configure(opts) {
+        opts = opts || {};
+        if (opts.autoRoot !== undefined) {
+            autoRoot = !!opts.autoRoot;
+            // Un hôte qui désarme l'auto ne doit pas subir le preset initial :
+            // un compteur dédié (et non `initialized`, qui reste le marqueur
+            // « un thème a été posé ») bloque l'application automatique.
+            if (autoRoot === false) autoRootBlocked = true;
+        }
+        return { autoRoot: isAutoRootEnabled() };
     }
 
     // ─── Initialisation au chargement ───────────────────────────────────────
-    ensureCss();
-    ensureInitial();
+    // 0.7.0 : plus d'injection d'un <style> vide (violation CSP sans effet).
+    if (isAutoRootEnabled()) ensureInitial();
 
     return {
         VERSION,
+        // — API 0.7.0 (additive) —
+        configure,
         setTokens,
         setTheme,
         setFamily,

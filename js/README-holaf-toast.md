@@ -6,7 +6,7 @@ empilées, avec auto-dismiss, pause au survol, actions cliquables, **fonds
 teintés par type** (avec fallback), **thèmes** (registre + presets) et
 **6 positions**.
 
-**Version : 0.8.0**
+**Version : 0.8.1**
 
 ---
 
@@ -568,3 +568,10 @@ version est notée dans `DEST/vendor/holaf/holaf-manifest.json`. La version
 vit en 3 endroits synchronisés : le **manifest central** (`manifest.json`),
 l'**en-tête** du fichier et la constante `HolafToast.version`.
 Mettre à jour les 3 ensemble (le script `adopt` le fait automatiquement).
+
+## Version
+
+- **0.8.1** — **CORRECTIF (bug secondaire 7)** : la règle `@media (max-width:
+  600px)` de `--ht-width: 100%` porte désormais `!important` — une surcharge
+  INLINE de `--ht-width` par l'hôte ne l'écrase plus.
+- **0.8.0** — variante C « Neutres purs + accent » (miroirs de HolafTokens).

@@ -258,3 +258,18 @@ describe("HolafColor — exposition duale de generateFamily", () => {
         expect(fam.light && fam.dark).toBeTruthy();
     });
 });
+
+// ── 0.1.2 : rgbToHsl accepte l'objet {r,g,b} (comme rgbToHex) ─────────────
+describe("HolafColor 0.1.2 — rgbToHsl formes d'entrée", () => {
+    it("accepte un objet {r,g,b} au lieu de renvoyer NaN", () => {
+        expect(rgbToHsl({ r: 255, g: 0, b: 0 })).toEqual([0, 100, 50]);
+        expect(rgbToHsl([0, 0, 255])).toEqual([240, 100, 50]);
+        expect(rgbToHsl(0, 255, 0)).toEqual([120, 100, 50]);
+    });
+
+    it("entrée invalide → TypeError explicite (pas de NaN silencieux)", () => {
+        expect(() => rgbToHsl("rouge")).toThrow(TypeError);
+        expect(() => rgbToHsl({})).toThrow(TypeError);
+        expect(() => rgbToHsl(NaN, 0, 0)).toThrow(TypeError);
+    });
+});

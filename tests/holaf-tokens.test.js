@@ -700,9 +700,9 @@ describe("HolafTokens 0.4.0 — alpha()", () => {
 });
 
 describe("HolafTokens 0.4.0 — chargement (sans export nommé)", () => {
-    it("la globale est posée par effet de bord et VERSION = 0.5.0", () => {
+    it("la globale est posée par effet de bord et VERSION = 0.7.0", () => {
         expect(window.HolafTokens).toBe(HolafTokens);
-        expect(HolafTokens.VERSION).toBe("0.6.0");
+        expect(HolafTokens.VERSION).toBe("0.7.0");
     });
 
     it("garde-fou statique : AUCUN export top-level dans le fichier", () => {

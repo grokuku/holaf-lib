@@ -27,8 +27,8 @@ function pagedFetch(total = 1000, perPage = null) {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("create / valeurs par défaut", () => {
     it("expose la version et le seuil statique", () => {
-        expect(VERSION).toBe("0.2.0");
-        expect(HolafCollection.VERSION).toBe("0.2.0");
+        expect(VERSION).toBe("0.2.1");
+        expect(HolafCollection.VERSION).toBe("0.2.1");
         expect(HolafCollection.MASS_REMOVAL_THRESHOLD).toBe(100);
         expect(MASS_REMOVAL_THRESHOLD).toBe(100);
     });
@@ -717,5 +717,46 @@ describe("0.2.0 — frontière 'append' + timeout/retry de fetchPage", () => {
         // En 'window' la frontière 'append' ne s'applique pas : les fenêtres
         // 0 et 60 restent demandables même sous le préfixe chargé.
         expect(c.missingStarts(0, 119)).toEqual([0, 60]);
+    });
+});
+
+// ── 0.2.1 : _loadedPrefixEnd() mémoïsé (bug secondaire 11) ────────────────
+describe("0.2.1 — mémoïsation de _loadedPrefixEnd", () => {
+    it("ne reparcourt pas le tableau à chaque missingStarts()", () => {
+        const col = HolafCollection.create({ pageSize: 10, mode: "append", fetchPage: () => Promise.resolve({ items: [] }) });
+        // Charge un grand préfixe contigu.
+        const items = [];
+        for (let i = 0; i < 500; i++) items.push({ id: i });
+        col.setWindow(0, items);
+        const first = col._loadedPrefixEnd();
+        expect(first).toBe(500);
+        // Un spy sur _loadedPrefixEnd n'est pas possible (méthode interne), on
+        // vérifie que l'appel répété ne recalcule pas : la mémo est retournée
+        // telle quelle (même tableau, même longueur, même génération).
+        const memoBefore = col._memoPrefixEnd;
+        expect(memoBefore.value).toBe(500);
+        // Appels répétés : la mémo est inchangée (aucun recalcul).
+        for (let i = 0; i < 100; i++) expect(col._loadedPrefixEnd()).toBe(500);
+        expect(col._memoPrefixEnd).toBe(memoBefore);
+        expect(col._memoPrefixEnd.value).toBe(500);
+    });
+
+    it("la mémo est invalidée après une mutation (setWindow/reset)", () => {
+        const col = HolafCollection.create({ pageSize: 10, mode: "append", fetchPage: () => Promise.resolve({ items: [] }) });
+        col.setWindow(0, [{ id: 0 }, { id: 1 }]);
+        expect(col._loadedPrefixEnd()).toBe(2);
+        col.setWindow(2, [{ id: 2 }, { id: 3 }]);
+        expect(col._loadedPrefixEnd()).toBe(4);
+        col.reset();
+        expect(col._loadedPrefixEnd()).toBe(0);
+    });
+
+    it("un trou coupe toujours la frontière (comportement 0.2.0 inchangé)", () => {
+        const col = HolafCollection.create({ pageSize: 10, mode: "append", fetchPage: () => Promise.resolve({ items: [] }) });
+        col.setWindow(0, [{ id: 0 }, { id: 1 }]);
+        const imgs = col._images;
+        imgs[4] = { id: 4 }; // trou aux indices 2-3
+        col._touch(); // mutation externe signalée
+        expect(col._loadedPrefixEnd()).toBe(2);
     });
 });

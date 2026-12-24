@@ -331,8 +331,8 @@ describe("HolafFetch — divers", () => {
         expect(onStatus).toHaveBeenCalledWith(201);
     });
 
-    it("version exposée (0.2.1)", () => {
-        expect(HolafFetch.version).toBe("0.2.1");
+    it("version exposée (0.2.2)", () => {
+        expect(HolafFetch.version).toBe("0.2.2");
     });
 
     it("HolafFetchError est une instance de Error avec name", async () => {
@@ -455,5 +455,105 @@ describe("HolafFetch — configure() (v0.2.0)", () => {
         const after = HolafFetch.configure({});
         expect(after.retry.attempts).toBe(3);
         HolafFetch.configure({ timeout: undefined, retry: null }); // reset
+    });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 0.2.2 — correctifs d'audit : fuite d'écouteur AbortSignal (BUG 2),
+// annulation externe jamais réessayée (bug secondaire 8), jitter ±10 % réel
+// (bug secondaire 9).
+describe("HolafFetch 0.2.2 — AbortSignal, annulation externe, jitter", () => {
+    it("N requêtes réussies sur le MÊME AbortSignal ne laissent AUCUN écouteur", async () => {
+        const controller = new AbortController();
+        const add = vi.spyOn(controller.signal, "addEventListener");
+        const remove = vi.spyOn(controller.signal, "removeEventListener");
+
+        const N = 5;
+        for (let i = 0; i < N; i++) {
+            fetchMock.mockResolvedValueOnce(jsonResponse({ i }));
+            await HolafFetch.get("/api/x", { signal: controller.signal });
+        }
+
+        expect(add).toHaveBeenCalledTimes(N);
+        expect(remove).toHaveBeenCalledTimes(N);
+        // aucun écouté restant (le signal n'a pas été déclenché)
+        expect(controller.signal.aborted).toBe(false);
+    });
+
+    it("en raw:true l'écouteur externe SURVIT au retour (flux coupable)", async () => {
+        const controller = new AbortController();
+        const remove = vi.spyOn(controller.signal, "removeEventListener");
+        fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+        const res = await HolafFetch.get("/api/stream", { raw: true, signal: controller.signal });
+        expect(res.status).toBe(200);
+        expect(remove).not.toHaveBeenCalled();
+    });
+
+    it("un abort externe n'est PAS réessayé et lève aborted:true", async () => {
+        const controller = new AbortController();
+        fetchMock.mockImplementation((_url, init) => new Promise((_res, rej) => {
+            init.signal.addEventListener("abort", () => {
+                const e = new Error("aborted");
+                e.name = "AbortError";
+                rej(e);
+            });
+            // l'appelant annule pendant la requête
+            setTimeout(() => controller.abort(), 5);
+        }));
+
+        const p = HolafFetch.get("/api/x", {
+            signal: controller.signal,
+            retry: { attempts: 3, backoffMs: 10 },
+        });
+        const assertion = expect(p).rejects.toMatchObject({ name: "HolafFetchError", aborted: true });
+        await vi.advanceTimersByTimeAsync(50);
+        await assertion;
+        expect(fetchMock).toHaveBeenCalledTimes(1); // AUCUN retry
+    });
+
+    it("un signal déjà annulé échoue immédiatement (aborted:true)", async () => {
+        const controller = new AbortController();
+        controller.abort();
+        fetchMock.mockImplementation((_url, init) => {
+            if (init.signal.aborted) {
+                const e = new Error("aborted");
+                e.name = "AbortError";
+                return Promise.reject(e);
+            }
+            return Promise.resolve(jsonResponse({ ok: true }));
+        });
+        await expect(
+            HolafFetch.get("/api/x", { signal: controller.signal, retry: { attempts: 3, backoffMs: 10 } })
+        ).rejects.toMatchObject({ aborted: true });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("le backoff est centré sur exp (±10 % réel, pas +0..+20 %)", async () => {
+        // On force le jitter aux bornes par mock de Math.random.
+        HolafFetch.configure({ timeout: 0 });
+        const randomSpy = vi.spyOn(Math, "random");
+        const delays = [];
+        const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+
+        for (const r of [0, 0.5, 1]) {
+            randomSpy.mockReturnValue(r);
+            fetchMock.mockReset();
+            fetchMock.mockResolvedValueOnce(jsonResponse({ error: "boom" }, 500))
+                     .mockResolvedValueOnce(jsonResponse({ ok: true }));
+            setTimeoutSpy.mockClear();
+            const p = HolafFetch.get("/api/x", { retry: { attempts: 2, backoffMs: 1000 } });
+            await vi.advanceTimersByTimeAsync(3000);
+            await p;
+            const ms = setTimeoutSpy.mock.calls.map((c) => c[1]).filter((d) => d >= 500);
+            delays.push(ms[0]);
+        }
+        randomSpy.mockRestore();
+        setTimeoutSpy.mockRestore();
+        HolafFetch.configure({ timeout: undefined, retry: null });
+        // exp = 1000 (attempt 0) → 900, 1000, 1100
+        expect(delays[0]).toBe(900);
+        expect(delays[1]).toBe(1000);
+        expect(delays[2]).toBe(1100);
     });
 });

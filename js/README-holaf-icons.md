@@ -1,4 +1,4 @@
-# HolafIcons — doc d'usage (brique holaf-lib v0.1.10)
+# HolafIcons — doc d'usage (brique holaf-lib v0.1.11)
 
 Set d'icônes SVG en **trait** (style « feather »), destiné aux widgets Homy
 (frame, link, clock, image, search, notes, weather, …) qui n'utilisent
@@ -274,6 +274,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ---
 
 ## 7. Version
+
+- **0.1.11** — le message d'erreur d'un nom inconnu ne déverse plus les 143
+  noms : il en liste **10** puis « … (HolafIcons.list()) » avec le compte
+  total (les 5 proches restent proposés).
 
 - **0.1.10** — +12 icônes pour la **migration d'icônes de PEH** : `activity`,
 `alert-circle`, `arrow-up-down`, `ellipsis`, `film`, `house`, `list-ordered`,

@@ -3,19 +3,19 @@
     "description": "Briques maison (JS et Python), versionnées par brique. Chaque brique est un fichier autonome, copié (pinné) dans les projets qui en ont besoin.",
     "bricks": {
         "modal": {
-            "version": "0.8.0",
+            "version": "0.8.1",
             "file": "js/holaf-modal.js",
             "category": "component",
             "description": "Modale autonome (overlay, pile, helpers Promise, thèmes). 0.8.0 (SÉCURITÉ) : option `contentHtml` — `content` en STRING n'est plus du HTML par défaut *implicite* : `contentHtml: false` affiche la chaîne telle quelle (textContent), un Node/une fonction restent inchangés ; le défaut reste `true` pour ne pas casser les hôtes (Docky et les autres passent du HTML légitime), avec un console.warn UNE SEULE FOIS quand une string contenant `<` est interprétée sans choix explicite. `ctrl.setContentHtml(flag)` et héritage de `contentHtml` par `ctrl.setContent()`. Catalogue V2 : 12 presets <famille>-<mode> (corail/ambre/emeraude/turquoise/amethyste/neutre × light/dark) miroirs de HolafTokens 0.6.0 + 4 alias remappés (dark/light→amethyste, midnight→amethyste-dark, slate→neutre-dark). 0.7.0 : MIROIR DE LA VARIANTE C — surfaces gris neutre (chroma 0), rampe de profondeur UNIQUE PARTAGÉE par les 6 familles, accent inchangé ; mapping des clés et API inchangés. 0.6.1 : miroir du PATCH HolafTokens 0.4.1 (6 --hm-text-secondary corrigés pour le contraste AA du texte atténué)."
         },
         "toast": {
-            "version": "0.8.0",
+            "version": "0.8.1",
             "file": "js/holaf-toast.js",
             "category": "component",
             "description": "Notifications flottantes autonomes (types, pause, positions, fonds teintés). Catalogue V2 : 12 presets <famille>-<mode> (cohérence surface/texte/bordure avec HolafTokens 0.6.0) ; 4 alias remappés (dark/light→amethyste, midnight→amethyste-dark, slate→neutre-dark). 0.8.0 : MIROIR DE LA VARIANTE C — surfaces gris neutre (chroma 0), rampe UNIQUE PARTAGÉE par les 6 familles, accent inchangé ; les fonds teintés par type (--ht-bg-success/warning/error) et les accents de type sont recalculés sur la nouvelle surface ; API inchangée."
         },
         "fetch": {
-            "version": "0.2.1",
+            "version": "0.2.2",
             "file": "js/holaf-fetch.js",
             "category": "logic",
             "description": "Wrapper HTTP maison, purement LOGIQUE (aucun DOM, aucun CSS) : JSON blindé (Content-Type vérifié avant parsing, détection de page de login SSO → « session expirée »), erreurs typées HolafFetchError {status, data, body}, timeout AbortController, retry exponentiel (réseau/5xx seulement), auth enfichable (bearer/CSRF/custom), forward des options natives, configure(). 0.2.1 (CORRECTIF) : une réponse SANS corps n'est plus une erreur — 204 No Content / 205 / 304 et un 2xx au corps vide (même en Content-Type JSON) renvoient null au lieu de lever « réponse non-JSON (statut 204) » ; un JSON malformé sur un corps NON vide lève toujours, et un 5xx au corps vide continue de lever. Aucun changement d'API."
@@ -29,13 +29,13 @@
             "file": "python/holaf-notify.py"
         },
         "color": {
-            "version": "0.1.1",
+            "version": "0.1.2",
             "file": "js/holaf-color.js",
             "category": "component",
             "description": "Utilitaires couleur en PUR JS, SANS DOM et SANS style (hex/hsl/rgb, mix, lighten/darken, contraste WCAG, generateTheme, generateFamily)."
         },
         "tokens": {
-            "version": "0.6.0",
+            "version": "0.7.0",
             "file": "js/holaf-tokens.js",
             "category": "foundation",
             "description": "BRIQUE FONDATION : la SEULE autorisée à poser les variables --holaf-* sur :root (contrat explicite opt-in, thème global de page). 0.6.0 : VARIANTE C « Neutres purs + accent » (RUPTURE de valeurs, aucun changement d'API) — les 6 familles couleur (corail/ambre/emeraude/turquoise/amethyste/neutre) adoptent des surfaces GRIS NEUTRE (chroma OKLCH 0) sur une rampe de profondeur UNIQUE PARTAGÉE ; les fonds des 6 familles d'un même mode sont désormais IDENTIQUES et la distinction repose UNIQUEMENT sur l'accent (inchangé ; écart minimal ΔEok 0,071 clair / 0,125 sombre). Valeurs recopiées de la maquette `Yuki and Libs/_tools/theme-variants.mjs` (PARAMS.C). La famille d'IDENTITÉ `matrix` reste FIGÉE (hors règle). La garde V2 remplace « écart de FOND ≥ 0,040 entre familles » (faux par construction) par deux invariants positifs : surfaces NEUTRES (chroma ≤ 0,010) et rampe PARTAGÉE (ΔEok entre familles ≤ 0,015), l'écart d'ACCENT (≥ 0,040) restant contrôlé. 0.5.0 : AJOUT de la famille d'IDENTITÉ `matrix` (presets matrix-dark / matrix-light, thème historique de Pi-Web, valeurs FIGÉES = zéro changement visuel). Hors roue chromatique : elle n'est pas soumise à la garde V2 de distinction/profondeur et porte 7 clés hôte supplémentaires (border-bright, text-bright, info, warn, code-inline-bg, code-block-bg, tool-output-bg). Le catalogue compte 14 presets <famille>-<mode> + 4 alias = 18 intégrés. 0.4.1 : PATCH de VALEUR (aucun changement d'API) — 6 `text-muted` du catalogue V2 corrigés pour tenir le seuil AA 4,5:1 sur les 4 paliers de profondeur (`ambre-light` sur `surface` passait à 4,42:1, `neutre-dark` sur `surface-hover` à 2,97:1), à luminosité ajustée et teinte préservée ; la garde V2 contrôle désormais AUSSI `text-muted` (lacune comblée). 0.4.0 : catalogue V2 REMPLACÉ (RUPTURE) — 6 familles × clair/sombre (12 presets corail/ambre/emeraude/turquoise/amethyste/neutre × light/dark) aux valeurs figées en hex + 4 alias historiques remappés (dark/light→amethyste, midnight→amethyste-dark, slate→neutre-dark) ; table MIGRATIONS exportée pour les hôtes. Conserve de la 0.3.0 : 23 clés optionnelles (dérivables accent-soft/glow/gradient(-hover)/shadow, danger-soft/shadow/gradient*, border-muted, text-faint, surface-hover, chrome-header/footer, états ok/ok-text/ok-soft/warn/warn-text, identité bg-image/txt-glow*/radius-sm/font-sans/font-mono ; * = opt-in), registre de packs hôte (registerPreset/updatePreset/unregisterPreset/getPreset/alpha), purge par possession d'ensemble, fichier chargeable en <script> classique (file:// ET HTTP) sans export top-level."
@@ -47,19 +47,19 @@
             "description": "Fonds animés canvas (waves/particles/aurora) : rubans liquides, halos en profondeur, nappes transparentes ; density = intensité, blur global, elementCount exposé, animation dt ; options perf scale (résolution du buffer + upscale CSS) et fps (plafond de framerate)."
         },
         "icons": {
-            "version": "0.1.10",
+            "version": "0.1.11",
             "file": "js/holaf-icons.js",
             "category": "component",
             "description": "143 icônes SVG en trait (style Feather ; tracés Feather MIT, Tabler MIT et Lucide ISC), zéro CSS, stroke=currentColor ; tracés cherchables via icons0.dev (150+ collections, licence selon la collection d'origine, collections permissives seulement). 0.1.10 : + 12 icônes pour la migration d'icônes de PEH (tracés Lucide ISC sourcés via l'API icons0.dev, géométrie reprise à l'identique) — activity, alert-circle, arrow-up-down, ellipsis, film, house, list-ordered, menu, rotate-ccw, trending-down, x-circle, zap.  0.1.9 (SÉCURITÉ) : les attributs variables du SVG sont désormais échappés (escapeAttr : &, guillemet, apostrophe, <, >) — `render(name, {class})` ne peut plus produire un handler exécutable depuis une valeur d'hôte (nom de projet, tag, type d'agent) ; `size` reste forcé numérique. Aucun changement d'API. 0.1.8 : + 17 icônes (tracés Lucide ISC sourcés via l'API icons0.dev, géométrie reprise à l'identique) pour la migration d'icônes de Docky, sous leurs noms CANONIQUES Lucide (chart-column, rotate-ccw-clock, square-pen) ; loader passe au tracé lucide:loader canonique (étoile 12 rayons, même nom). 0.1.7 : + 21 icônes (tracés Lucide ISC sourcés via l'API icons0.dev, géométrie reprise à l'identique) pour la migration d'icônes d'AI-Helper ; 0.1.6 : + 39 icônes (tracés Lucide ISC, parité de rendu vérifiée) pour finir la migration d'icônes de Pi-Web."
         },
         "collection": {
-            "version": "0.2.0",
+            "version": "0.2.1",
             "file": "js/holaf-collection.js",
             "category": "component",
             "description": "Cœur de données PUR (sans DOM) pour liste paginée virtualisée : tableau creux + cache de fenêtres (window|append) + réconciliation incrémentale (insertTop/removeByIds/applyDelta avec seuil de suppression de masse). 0.2.0 : CORRECTIF de la frontière du mode 'append' (elle était calculée sur `length`, que insertTop/removeByIds portaient au TOTAL serveur → missingStarts devenait aveugle et des centaines de squelettes restaient à l'écran) — la frontière est désormais la fin du PRÉFIXE CONTIGU chargé (`_loadedPrefixEnd()`), et `length` reste borné au dernier index défini + 1 (jamais le total). AJOUT : timeout + retry bornés sur fetchPage (alignés sur HolafThumbCache : 30 s par tentative, 4 retries, abort() au timeout, 'error' avec `timedOut:true`) — une promesse qui ne résout jamais n'immobilise plus la fenêtre. Le mode 'window' est inchangé."
         },
         "thumbcache": {
-            "version": "0.1.0",
+            "version": "0.1.1",
             "file": "js/holaf-thumbcache.js",
             "category": "component",
             "description": "Cache + ordonnanceur de vignettes PUR (sans DOM/CSS) : LRU à éviction (revoke des blobs en 'blob'), concurrence bornée, dédup in-flight, prefetch basse priorité, timeout + retries bornés, protocole 202 + Retry-After (onPending), priorisation des vignettes visibles débouncée (onVisible) et stratégies 'blob' | 'url' | custom."

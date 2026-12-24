@@ -1,4 +1,4 @@
-# HolafThumbCache — doc d'usage (brique holaf-lib v0.1.0)
+# HolafThumbCache — doc d'usage (brique holaf-lib v0.1.1)
 
 Cache + ordonnanceur de vignettes, **PUR** (sans DOM, sans CSS, sans rendu) :
 un seul fichier (`holaf-thumbcache.js`), zéro dépendance, **zéro style injecté**.
@@ -209,3 +209,17 @@ cache.request(item).then((url) => { img.src = url; });   // aucun revoke
   id, quel que soit le nombre d'appelants.
 - **Ordre de service** : priorité décroissante, puis FIFO.
 - `PRIORITY_LOW` = 0, `PRIORITY_HIGH` = 1.
+
+---
+
+## 10. Version
+
+- **0.1.1** — **CORRECTIF (BUG 1)** : `_abortReq()` appelle désormais
+  `controller.abort()` et pose `externalAborted = true` — une annulation coupe
+  VRAIMENT la requête réseau (avant, le `load` continuait jusqu'au timeout puis
+  la valeur périmée se réinstallait dans le cache après un `invalidate(id)`).
+  Le corps async abandonne après chaque `await` si la requête est annulée ou
+  finalisée (aucun `ready`, aucune écriture périmée). **`pendingMax` a une borne
+  par défaut FINIE (10)** au lieu de `Infinity` (une réponse 202 sans fin ne
+  monopolise plus un slot de concurrence).
+- **0.1.0** — première version.

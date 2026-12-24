@@ -1,8 +1,45 @@
-# HolafTokens — tokens CSS de page (brique holaf-lib v0.6.0)
+# HolafTokens — tokens CSS de page (brique holaf-lib v0.7.0)
 
 Brique **FONDATION** : elle pose les **tokens CSS de PAGE** sous le préfixe
 **réservé `--holaf-*`** sur `:root`. Un seul fichier (`holaf-tokens.js`), zéro
 dépendance.
+
+## ⚠️ Inclure cette brique repeint la page — comment désarmer
+
+**Inclure `holaf-tokens.js` sans aucun appel d'API applique un thème sur
+`:root`** : si l'hôte n'a rien choisi, la brique pose le preset initial
+(`light` ou `dark`, d'après `prefers-color-scheme`) **dès l'évaluation du
+fichier**. C'est le comportement par défaut (et il est **inchangé** — des hôtes
+comme Docky en dépendent).
+
+Pour charger la brique **sans peindre** (ex. composant isolé, thème géré plus
+tard, CSP), deux opt-out (0.7.0) :
+
+```html
+<!-- 1) attribut sur <html> (lu AVANT l'évaluation du module) -->
+<html data-holaf-auto="false">
+  <script src="vendor/holaf/holaf-tokens.js"></script>
+  <script>
+      // la brique est chargée, MAIS aucune variable n'est posée :
+      HolafTokens.setTheme("corail-dark"); // appel explicite = OK
+  </script>
+</html>
+```
+
+```html
+<!-- 2) attribut sur la balise <script> qui charge la brique -->
+<script src="vendor/holaf/holaf-tokens.js" data-holaf-auto="false"></script>
+```
+
+```js
+// 3) API (à appeler avant tout usage ; trop tard pour l'évaluation elle-même)
+HolafTokens.configure({ autoRoot: false });
+```
+
+L'opt-out ne désactive que l'application **automatique** : `setTheme`,
+`setTokens`, `applyPalette` continuent de fonctionner normalement.
+
+---
 
 ## ⚠️ Contrat de privilège (FONDATION)
 
@@ -18,10 +55,11 @@ CSS sous ses propres classes, **jamais sur :root** »).
 ### SANS RENDU
 
 La brique **ne rend aucun élément** : elle ne fait que poser / retirer des
-variables CSS sur `:root`. Le CSS auto-injecté est donc minimal (un repère
-documenté, injecté une seule fois) — **rien de scopé n'est nécessaire**.
+variables CSS sur `:root`. Elle **n'injecte AUCUN `<style>`** (0.7.0 : `ensureCss`
+retiré — un `<style>` vide violait la CSP sans aucun effet) — **rien de scopé
+n'est nécessaire**.
 
-**Version : 0.6.0**
+**Version : 0.7.0**
 
 ---
 
@@ -238,6 +276,7 @@ HolafTokens.reset();                             // → plus aucune --holaf-* po
 
 | Fonction | Rôle |
 |----------|------|
+| `HolafTokens.configure({ autoRoot })` | **(0.7.0)** `autoRoot: false` désarme l'application automatique du preset initial au chargement (défaut `true`, inchangé). Retourne `{ autoRoot }`. |
 | `HolafTokens.setTokens({ name?, values })` | Pose des tokens (clés non-préfixées → préfixées `--holaf-*` ; clés déjà `--…` passées telles quelles). |
 | `HolafTokens.setTheme(presetName)` | Applique un preset par son nom — **14 `<famille>-<mode>` ET 4 alias** (throw clair si inconnu). |
 | `HolafTokens.setFamily(family, mode?)` | Applique `<famille>-<mode>`. Sans `mode` : garde le mode courant de la famille si elle est active, sinon `light`. |
@@ -551,6 +590,12 @@ HolafTokens.setTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matche
 
 ## 10. Version
 
+- **0.7.0** — **AJOUT (bug 3)** : opt-out de l'application automatique au
+  chargement (`configure({ autoRoot: false })` ou attribut
+  `data-holaf-auto="false"` sur `<html>` ou sur la balise `<script>`). **Le
+  défaut est INCHANGÉ** : inclure la brique pose toujours le preset initial.
+  **Suppression** de l'injection d'un `<style>` vide (violait la CSP sans effet,
+  bug secondaire 13).
 - **0.6.0** — **VARIANTE C « Neutres purs + accent »** (**RUPTURE de valeurs**,
   aucun changement d'API). Les **6 familles couleur** adoptent des **surfaces
   gris neutre** (chroma OKLCH **0**) sur une **rampe de profondeur UNIQUE

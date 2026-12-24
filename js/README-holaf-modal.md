@@ -1,4 +1,4 @@
-# HolafModal — doc d'usage (brique holaf-lib v0.8.0)
+# HolafModal — doc d'usage (brique holaf-lib v0.8.1)
 
 Modale autonome : **un seul fichier** (`holaf-modal.js`), zéro dépendance.
 Elle gère pour vous : l'overlay sombre, le centrage, la pile de modales
@@ -726,3 +726,12 @@ même script, committer à nouveau. Vérifier la version avec
   sont déclarés au chargement du fichier, les thèmes customs par le projet ;
   `setTheme` est lui aussi volatil (pas de localStorage, par conception).
 - Tests : `npm test` (vitest + jsdom) dans ce dépôt.
+## 8. Version
+
+- **0.8.1** — **CORRECTIF (bug secondaire 6)** : `actions[].className` peut
+  contenir PLUSIEURS classes (séparées par des espaces) — `classList.add("a b")`
+  levait `InvalidCharacterError` et la modale ne s'ouvrait pas. Décomposition
+  sur `\s+` + `try/catch` par jeton ; le préfixe `.` est retiré classe par
+  classe.
+- **0.8.0** — `contentHtml` (sécurité) : `content` en string n'est plus du HTML
+  implicite.

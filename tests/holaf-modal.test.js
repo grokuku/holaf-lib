@@ -409,7 +409,7 @@ describe("overlay, boutons & CSS", () => {
     });
 
     it("version exposée + global window.HolafModal", () => {
-        expect(HolafModal.version).toBe("0.8.0");
+        expect(HolafModal.version).toBe("0.8.1");
         expect(window.HolafModal).toBe(HolafModal);
     });
 });
@@ -1315,5 +1315,43 @@ describe("mode CSS externe (v0.4.2)", () => {
         HolafModal.open({ title: "n", injectStyles: true });
         expect(styleEl().getAttribute("nonce")).toBe("n-ext");
         HolafModal.setStyleNonce(null);
+    });
+});
+// ── 0.8.1 : actions[].className avec PLUSIEURS classes (bug secondaire 6) ──
+describe("HolafModal 0.8.1 — actions[].className multi-classes", () => {
+    it("'a b' ne lève plus InvalidCharacterError et pose les deux classes", () => {
+        const ctrl = HolafModal.open({
+            title: "T",
+            content: "x",
+            actions: [{ label: "OK", className: "ma-classe une-autre" }],
+        });
+        const btns = footerButtons(ctrl);
+        expect(btns).toHaveLength(1);
+        expect(btns[0].classList.contains("ma-classe")).toBe(true);
+        expect(btns[0].classList.contains("une-autre")).toBe(true);
+        ctrl.close();
+    });
+
+    it("une classe invalide (jetant dans classList.add) n'empêche pas l'ouverture", () => {
+        const bad = {
+            label: "OK",
+            className: "bonne mauvaise\u0001",
+        };
+        expect(() => HolafModal.open({ title: "T", content: "x", actions: [bad] })).not.toThrow();
+        const ctrl = HolafModal.open({ title: "T", content: "x", actions: [bad] });
+        const btns = footerButtons(ctrl);
+        expect(btns[0].classList.contains("bonne")).toBe(true);
+        ctrl.close();
+    });
+
+    it("le préfixe '.' est toujours retiré", () => {
+        const ctrl = HolafModal.open({
+            title: "T", content: "x",
+            actions: [{ label: "OK", className: ".classe-a .classe-b" }],
+        });
+        const btns = footerButtons(ctrl);
+        expect(btns[0].classList.contains("classe-a")).toBe(true);
+        expect(btns[0].classList.contains("classe-b")).toBe(true);
+        ctrl.close();
     });
 });

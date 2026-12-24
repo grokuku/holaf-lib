@@ -519,3 +519,18 @@ describe("noms inconnus → erreur claire", () => {
         expect(() => HolafIcons.render("does-not-exist")).toThrow(/inconnue|unknown/i);
     });
 });
+
+// ── 0.1.11 : le message d'erreur ne déverse plus les 143 noms ──────────────
+describe("HolafIcons 0.1.11 — message d'erreur tronqué", () => {
+    it("liste au plus 10 noms + renvoi vers list()", () => {
+        let msg = "";
+        try { HolafIcons.get("plasma"); } catch (e) { msg = e.message; }
+        expect(msg).toMatch(/HolafIcons\.list\(\)/);
+        // la liste « Disponibles : » est tronquée (10 noms + « … »)
+        const after = msg.split("Disponibles :")[1].split("…")[0];
+        const names = after.split(",").map((s) => s.trim()).filter(Boolean);
+        expect(names.length).toBeLessThanOrEqual(10);
+        // le compte total est annoncé
+        expect(msg).toMatch(new RegExp(String(HolafIcons.list().length)));
+    });
+});

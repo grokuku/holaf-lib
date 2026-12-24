@@ -7,7 +7,7 @@ comportement **blindé** et homogène : JSON vérifié avant parsing, erreurs
 typées, timeout, retry, et une **authentification enfichable** configurée par
 l'hôte.
 
-**Version : 0.2.1**
+**Version : 0.2.2**
 
 ---
 
@@ -274,3 +274,16 @@ automatique n'est qu'un confort, rien n'est perdu.
 4. **Remonter une amélioration** : `./scripts/holaf adopt fetch /chemin/vers/mon-projet`
    (incrémente la version PATCH dans le manifest central **et** l'en-tête du
    fichier).
+
+## Version
+
+- **0.2.2** — **CORRECTIFS (BUG 2 + audit)** : (1) plus de fuite d'écouteur
+  `AbortSignal` — un `cleanup()` (clearTimeout + removeEventListener) est
+  appelé au succès aussi (en `raw:true` l'écouteur externe reste posé, pour que
+  le flux soit toujours coupable après le retour) ; (2) une annulation EXTERNE
+  n'est plus rapportée comme « erreur réseau » ni réessayée — elle lève un
+  `HolafFetchError` avec `aborted: true` ; (3) le jitter du backoff est centré
+  sur `exp` (`exp × (0,9 + random×0,2)`) au lieu de `+0..+20 %`.
+- **0.2.1** — une réponse SANS corps (204/205/304, ou 2xx au corps vide même en
+  `Content-Type: application/json`) résout `null` au lieu de lever « réponse
+  non-JSON ».

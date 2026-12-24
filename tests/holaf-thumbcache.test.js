@@ -69,9 +69,9 @@ afterEach(() => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("create / valeurs par défaut", () => {
     it("expose la version statique et d'instance", () => {
-        expect(VERSION).toBe("0.1.0");
-        expect(HolafThumbCache.VERSION).toBe("0.1.0");
-        expect(HolafThumbCache.create().version).toBe("0.1.0");
+        expect(VERSION).toBe("0.1.1");
+        expect(HolafThumbCache.VERSION).toBe("0.1.1");
+        expect(HolafThumbCache.create().version).toBe("0.1.1");
     });
 
     it("expose les constantes de priorité", () => {
@@ -482,6 +482,28 @@ describe("protocole 202 + Retry-After (pending)", () => {
         await expect(p).rejects.toThrow(/pending/);
         expect(onErr).toHaveBeenCalledTimes(1);
     });
+
+    // 0.1.1 : le défaut n'est plus `Infinity` (une 202 sans fin monopolisait
+    // un slot de concurrence pour toujours).
+    it("pendingMax a une borne par défaut FINIE (202 sans fin échoue)", async () => {
+        vi.useFakeTimers();
+        try {
+            const load = controlledLoad();
+            load.mockImplementation((item, { signal } = {}) => {
+                load.calls.push({ item, signal });
+                return Promise.resolve(fakeResponse({ status: 202, retryAfter: 0.001 }));
+            });
+            const c = HolafThumbCache.create({ load, concurrency: 1 });
+            const p = c.request({ id: "a" });
+            p.catch(() => {});
+            await vi.advanceTimersByTimeAsync(60000);
+            await expect(p).rejects.toThrow(/pending/);
+            expect(load).toHaveBeenCalledTimes(11); // pendingMax 10 + le 1er 202
+            expect(c.stats().active).toBe(0); // le slot est LIBÉRÉ
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -562,6 +584,69 @@ describe("abort / invalidation", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    // ── 0.1.1 : l'annulation doit VRAIMENT couper la requête (BUG 1) ────────
+    it("invalidate() appelle controller.abort() sur le chargement en vol", async () => {
+        const load = controlledLoad();
+        const c = HolafThumbCache.create({ load });
+        const p = c.request({ id: "a" });
+        p.catch(() => {});
+        c.invalidate("a");
+        await flush();
+        // Le signal passé au `load` est désormais annulé.
+        expect(load.calls[0].signal.aborted).toBe(true);
+        expect(load.calls[0].aborted).toBe(true);
+        expect(c.has("a")).toBe(false);
+    });
+
+    it("l'ancienne valeur ne revient PAS dans le cache après invalidate()", async () => {
+        // Le loadier ignore le signal (comme un fetch qui a déjà lu ses en-têtes
+        // ou un adaptateur qui ignore `signal`) : la brique doit quand même
+        // refuser d'écrire le résultat périmé APRÈS l'invalidation.
+        let resolveLoad;
+        const load = vi.fn(() => new Promise((resolve) => { resolveLoad = resolve; }));
+        const c = HolafThumbCache.create({ load });
+        const onReady = vi.fn();
+        c.on("ready", onReady);
+
+        const p = c.request({ id: "a" });
+        p.catch(() => {});
+        c.invalidate("a");
+        await expect(p).rejects.toMatchObject({ name: "AbortError" });
+
+        // Le load résout TARDIVEMENT avec une valeur périmée.
+        resolveLoad(fakeResponse({ blobValue: { stale: true } }));
+        await flush(20);
+
+        expect(c.has("a")).toBe(false);           // aucune réinstallation
+        expect(onReady).not.toHaveBeenCalled();    // aucun `ready` périmé
+        expect(c.request({ id: "a" })).toBeTruthy(); // rechargement possible
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it("aucun `ready` ni écriture après abort() pendant raw.blob()", async () => {
+        let resolveBlob;
+        const res = {
+            status: 200,
+            ok: true,
+            headers: { get: () => null },
+            blob: () => new Promise((resolve) => { resolveBlob = resolve; }),
+        };
+        const load = vi.fn(() => Promise.resolve(res));
+        const c = HolafThumbCache.create({ load });
+        const onReady = vi.fn();
+        c.on("ready", onReady);
+
+        const p = c.request({ id: "a" });
+        p.catch(() => {});
+        await flush();               // le load a résolu, on attend `raw.blob()`
+        c.abort(["a"]);
+        resolveBlob({ blob: true });
+        await flush(20);
+
+        expect(c.has("a")).toBe(false);
+        expect(onReady).not.toHaveBeenCalled();
     });
 });
 

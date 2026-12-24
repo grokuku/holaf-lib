@@ -1,4 +1,4 @@
-# HolafCollection — doc d'usage (brique holaf-lib v0.2.0)
+# HolafCollection — doc d'usage (brique holaf-lib v0.2.1)
 
 Cœur de **données pur** (sans DOM, sans CSS) pour une liste paginée
 virtualisée : un seul fichier (`holaf-collection.js`), zéro dépendance.
@@ -237,3 +237,14 @@ pas être recalculé, l'hôte doit recharger.
   via leur `AbortSignal` ; une page annulée n'émet pas `'error'`.
 - **`MASS_REMOVAL_THRESHOLD`** est exposé statiquement
   (`HolafCollection.MASS_REMOVAL_THRESHOLD`).
+
+---
+
+## 9. Version
+
+- **0.2.1** — **PERF (bug secondaire 11)** : `_loadedPrefixEnd()` est mémoïsé
+  (clé : tableau + longueur + génération de mutation) — le parcours du tableau
+  O(n) n'a plus lieu à chaque `missingStarts()` en mode `append`.
+- **0.2.0** — la frontière du mode `append` est la fin du préfixe contigu
+  chargé ; `length` reste borné au dernier index défini + 1 ; timeout + retry
+  bornés de `fetchPage`.

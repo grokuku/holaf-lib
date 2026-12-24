@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * Holaf UI — Brique HolafToast · version 0.8.0
+ * Holaf UI — Brique HolafToast · version 0.8.1
  * ─────────────────────────────────────────────────────────────────────────────
  * Notifications flottantes (toasts) autonomes, zéro dépendance runtime :
  * 4 types (info/success/warning/error) avec icône, empilement par position
@@ -107,7 +107,7 @@
 const HolafToast = (function () {
     "use strict";
 
-    const VERSION = "0.8.0";
+    const VERSION = "0.8.1";
 
     // ─── Constantes du module ────────────────────────────────────────────────
     const CSS_ID = "holaf-toast-style";
@@ -810,7 +810,9 @@ const HolafToast = (function () {
         bottom: 8px !important;
         transform: none !important;
         align-items: stretch;
-        --ht-width: 100%;
+        /* 0.8.1 : !important — une surcharge INLINE de --ht-width par
+           l'hôte (applyVars) écrasait sinon la règle responsive. */
+        --ht-width: 100% !important;
     }
 }
 `;

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * Holaf UI — Brique HolafIcons · version 0.1.10
+ * Holaf UI — Brique HolafIcons · version 0.1.11
  * ─────────────────────────────────────────────────────────────────────────────
  * Set d'icônes SVG en trait (style « feather »), ZÉRO CSS (aucune feuille
  * n'est injectée) : chaque icône utilise `stroke="currentColor"` et lèse à
@@ -35,7 +35,7 @@
 const HolafIcons = (function () {
     "use strict";
 
-    const VERSION = "0.1.10";
+    const VERSION = "0.1.11";
 
     const NS = "http://www.w3.org/2000/svg";
 
@@ -752,8 +752,9 @@ const HolafIcons = (function () {
             .map((x) => x.name + (x.d <= 2 ? " ←" : ""));
         throw new Error(
             "[HolafIcons] icône inconnue : '" + key + "'. " +
-            "Disponibles : " + Object.keys(ICONS).join(", ") +
-            ". Proches : " + closest.join(", ") + "."
+            "Disponibles : " + Object.keys(ICONS).slice(0, 10).join(", ") +
+            " … (" + Object.keys(ICONS).length + " au total — voir HolafIcons.list()). " +
+            "Proches : " + closest.join(", ") + "."
         );
     }
 

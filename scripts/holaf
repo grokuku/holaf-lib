@@ -59,8 +59,13 @@ COMMANDES
       Compare chaque brique installée dans DEST avec la lib (manifest central).
       Pour chaque brique on affiche :
         ✓ à jour            /  ⚠️ EN RETARD (installée vX, dispo vY)
+        ⚠️ MODIFIÉ LOCALEMENT (copie éditée à la main, manifest inchangé)
+        ‹ hash absent ›      (installation antérieure — lancer `holaf install`)
         ? brique inconnue
-      C'est le moyen simple de voir si un projet est à jour.
+      C'est le moyen simple de voir si un projet est à jour ET intact.
+      Le sha256 de chaque brique est enregistré dans le manifest local à
+      l'install/upgrade/adopt et comparé ici (BUG 4 — une copie modifiée à la
+      main ne passe plus pour « à jour »).
 
   upgrade <brique> <DEST>
       Réinstalle la version actuelle de la lib dans DEST et met à jour le
@@ -145,8 +150,91 @@ brick_file_raw() {
 }
 
 # Version installée dans le manifest local d'un projet.
+# Accepte les DEUX formes : la chaîne historique (`"modal": "0.8.0"`) et
+# l'objet riche 0.x (`{ "version": "0.8.0", "sha256": "…" }`).
+# Imprime la version NUE (sans guillemets) ou `null`.
 local_version() {
-    json_get "$1/vendor/holaf/holaf-manifest.json" "$2" | tr -d '"'
+    python3 - "$1/vendor/holaf/holaf-manifest.json" "$2" <<'PY'
+import json, sys
+f, brick = sys.argv[1], sys.argv[2]
+try:
+    with open(f, encoding="utf-8") as fh:
+        d = json.load(fh)
+except Exception:
+    print("null"); sys.exit(0)
+val = d.get(brick) if isinstance(d, dict) else None
+if isinstance(val, dict):
+    v = val.get("version")
+    print("null" if v is None else str(v))
+else:
+    print("null" if val is None else str(val))
+PY
+}
+
+# ─── Hashes sha256 (BUG 4) ───────────────────────────────────────────────────
+# Le manifest local `holaf-manifest.json` garde, pour chaque brique, la forme
+# RICHE `{ "version": "<v>", "sha256": "<hex>", "file": "<nom>" }`.
+# Rétro-compatibilité : les installations antérieures portent une simple
+# chaîne (`"modal": "0.8.0"`), toujours lisible par `local_version`.
+sha256_of() {
+    [ -f "$1" ] || { echo ""; return 0; }
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$1" <<'PY'
+import hashlib, sys
+h = hashlib.sha256()
+with open(sys.argv[1], "rb") as f:
+    for chunk in iter(lambda: f.read(65536), b""):
+        h.update(chunk)
+print(h.hexdigest())
+PY
+    else
+        # Repli sans python (sha256sum ou shasum).
+        if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
+        elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+        else echo ""; fi
+    fi
+}
+
+# Hash enregistré dans le manifest local d'une brique (chaîne vide si absent).
+local_sha() {
+    python3 - "$1/vendor/holaf/holaf-manifest.json" "$2" <<'PY'
+import json, sys
+f, brick = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(f, encoding="utf-8"))
+except Exception:
+    print(""); sys.exit(0)
+val = d.get(brick)
+if isinstance(val, dict):
+    print(val.get("sha256") or "")
+else:
+    print("")
+PY
+}
+
+# Enregistre la brique dans le manifest local (forme RICHE : version+sha256+file).
+manifest_set_brick() {
+    local manifest="$1" brick="$2" version="$3" sha="$4" file="$5"
+    python3 - "$manifest" "$brick" "$version" "$sha" "$file" <<'PY'
+import json, sys
+f, brick, version, sha, file = sys.argv[1:6]
+try:
+    with open(f, encoding="utf-8") as fh:
+        d = json.load(fh)
+except Exception:
+    d = {}
+if not isinstance(d, dict):
+    d = {}
+entry = {"version": version}
+if sha:
+    entry["sha256"] = sha
+if file:
+    entry["file"] = file
+d[brick] = entry
+with open(f, "w", encoding="utf-8") as fh:
+    json.dump(d, fh, indent=2, ensure_ascii=False)
+    fh.write("\n")
+PY
 }
 
 # Vérifie qu'une brique existe dans la lib et renvoie son fichier.
@@ -245,8 +333,9 @@ cmd_install() {
     local target_file="$target_dir/$(basename "$file")"
     cp "$REPO_DIR/$file" "$target_file"
 
-    # Met à jour le manifest local.
-    json_set "$dest/vendor/holaf/holaf-manifest.json" "\"$install_version\"" "$brick"
+    # Met à jour le manifest local (forme RICHE : version + sha256 + file).
+    manifest_set_brick "$dest/vendor/holaf/holaf-manifest.json" \
+        "$brick" "$install_version" "$(sha256_of "$target_file")" "$(basename "$file")"
 
     echo "✅ '$brick' v$install_version copié vers $target_file"
     echo "   Pensez à committer vendor/holaf/ dans le projet cible."
@@ -266,6 +355,8 @@ cmd_check() {
     # La sortie du Python est CAPTURÉE d'abord : en `done < <(python3 …)`, un
     # échec du Python ne faisait PAS échouer la boucle (l'entrée était vide),
     # et le script concluait quand même « Tout est à jour. 🎉 ».
+    #
+    # Trois colonnes : brique<TAB>version<TAB>sha256 enregistré (vide si absent).
     local manifest_tsv
     manifest_tsv="$(python3 - "$local_manifest" <<'PY'
 import json, sys
@@ -274,12 +365,20 @@ with open(sys.argv[1], encoding="utf-8") as f:
 if not isinstance(d, dict):
     raise SystemExit("manifest local invalide (attendu : objet)")
 for k, val in d.items():
-    print(f"{k}\t{val}")
+    if isinstance(val, dict):
+        v = val.get("version") or ""
+        sha = val.get("sha256") or ""
+        fname = val.get("file") or ""
+    else:
+        v = "" if val is None else str(val)
+        sha = ""
+        fname = ""
+    print(f"{k}\t{v}\t{sha}\t{fname}")
 PY
 )" || fail "manifest local illisible : $local_manifest (JSON invalide ?)"
 
-    local any_delay=0
-    while IFS=$'\t' read -r brick v; do
+    local any_delay=0 any_modified=0 any_nohash=0
+    while IFS=$'\t' read -r brick v sha fname; do
         [ -n "$brick" ] || continue
         local central
         central="$(central_version "$brick")"
@@ -287,20 +386,73 @@ PY
             echo "  ? brique inconnue : '$brick' (v$v) installée mais absente de la lib."
             continue
         fi
-        if [ "$v" = "$central" ]; then
-            echo "  ✓ à jour          : '$brick' (v$v)"
-        else
+
+        # Nom du fichier local : celui du manifest local s'il est là, sinon
+        # celui de la lib (même basename).
+        local central_file lib_base local_name local_path
+        central_file="$(brick_file_raw "$brick")"
+        lib_base="$(basename "$central_file")"
+        local_name="${fname:-$lib_base}"
+        local_path="$dest/vendor/holaf/$local_name"
+
+        # ── Comparaison de version ──
+        local version_status="ok"
+        if [ -z "$v" ] || [ "$v" = "null" ]; then
+            version_status="absent"
+        elif [ "$v" != "$central" ]; then
+            version_status="late"
+        fi
+
+        # ── Comparaison de hash (BUG 4) ──
+        #   enregistré absent → note (installation antérieure), PAS une erreur
+        #   fichier absent     → signalé
+        #   hash différent     → MODIFIÉ LOCALEMENT
+        local hash_status="ok"
+        local live_sha
+        live_sha="$(sha256_of "$local_path")"
+        if [ -z "$sha" ]; then
+            hash_status="nohash"
+        elif [ -z "$live_sha" ]; then
+            hash_status="missingfile"
+        elif [ "$live_sha" != "$sha" ]; then
+            hash_status="modified"
+        fi
+
+        # ── Rendu ──
+        if [ "$version_status" = "late" ]; then
             echo "  ⚠️  EN RETARD     : '$brick' installée v$v, dispo v$central"
             any_delay=1
+        elif [ "$version_status" = "ok" ] && [ "$hash_status" = "ok" ]; then
+            echo "  ✓ à jour          : '$brick' (v$v)"
+        elif [ "$version_status" = "ok" ] && [ "$hash_status" = "modified" ]; then
+            echo "  ⚠️  MODIFIÉ LOCALEMENT : '$brick' (v$v) — la copie diffère du sha256 enregistré"
+            echo "      ($local_name : attendu ${sha:0:12}… / trouvé ${live_sha:0:12}…)"
+            echo "      → restaurer via : ./scripts/holaf upgrade $brick $dest"
+            any_modified=1
+        elif [ "$version_status" = "ok" ] && [ "$hash_status" = "missingfile" ]; then
+            echo "  ⚠️  FICHIER ABSENT : '$brick' (v$v) — $local_path introuvable"
+            any_modified=1
+        elif [ "$version_status" = "ok" ] && [ "$hash_status" = "nohash" ]; then
+            echo "  ✓ à jour          : '$brick' (v$v)  ‹ hash absent — lancez './scripts/holaf install $brick $dest' pour l'enregistrer ›"
+            any_nohash=1
         fi
     done <<< "$manifest_tsv"
 
     echo ""
     if [ "$any_delay" -eq 1 ]; then
         echo "→ Certaines briques sont EN RETARD. Lancez : ./scripts/holaf upgrade <brique> $dest"
-    else
-        echo "→ Tout est à jour. 🎉"
     fi
+    if [ "$any_modified" -eq 1 ]; then
+        echo "→ Certaines copies ont DÉRIVÉ (éditées à la main ou manquantes). Restaurez avec : ./scripts/holaf upgrade <brique> $dest"
+    fi
+    if [ "$any_delay" -eq 0 ] && [ "$any_modified" -eq 0 ]; then
+        if [ "$any_nohash" -eq 1 ]; then
+            echo "→ Tout est à jour (mais des hashes ne sont pas enregistrés — relancez 'install' pour les figer)."
+        else
+            echo "→ Tout est à jour. 🎉"
+        fi
+    fi
+    return 0
 }
 
 # ─── sous-commande : upgrade ─────────────────────────────────────────────────
@@ -332,9 +484,10 @@ cmd_upgrade() {
     fi
     confirm "Écraser la copie de $dest par la version de la lib (v$central) ? " || fail "mise à jour annulée."
 
-    # Réinstalle + met à jour le manifest local.
+    # Réinstalle + met à jour le manifest local (version + sha256 + file).
     cp "$REPO_DIR/$file" "$target_file"
-    json_set "$dest/vendor/holaf/holaf-manifest.json" "\"$central\"" "$brick"
+    manifest_set_brick "$dest/vendor/holaf/holaf-manifest.json" \
+        "$brick" "$central" "$(sha256_of "$target_file")" "$(basename "$file")"
 
     echo "✅ '$brick' mis à jour vers v$central dans $dest"
     echo "   Pensez à committer vendor/holaf/ dans le projet cible."
@@ -392,6 +545,11 @@ cmd_adopt() {
 
     # Met à jour le manifest central.
     json_set "$MANIFEST" "\"$new_version\"" "bricks" "$brick" "version"
+    # BUG 4 : le manifest LOCAL doit aussi refléter la nouvelle version et son
+    # sha256, sinon `check` criait « MODIFIÉ LOCALEMENT » juste après un adopt
+    # (le fichier du projet est désormais identique à la lib v<new_version>).
+    manifest_set_brick "$dest/vendor/holaf/holaf-manifest.json" \
+        "$brick" "$new_version" "$(sha256_of "$target_file")" "$(basename "$file")"
 
     echo ""
     echo "✅ brique '$brick' adoptée dans la lib — nouvelle version : v$new_version"

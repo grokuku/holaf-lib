@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * Holaf UI — Brique HolafModal · version 0.8.0
+ * Holaf UI — Brique HolafModal · version 0.8.1
  * ─────────────────────────────────────────────────────────────────────────────
  * Modale autonome (zéro dépendance runtime) : overlay, pile d'overlays
  * document-level, helpers Promise (alert / confirm / prompt / busy), focus
@@ -89,7 +89,7 @@
 const HolafModal = (function () {
     "use strict";
 
-    const VERSION = "0.8.0";
+    const VERSION = "0.8.1";
 
     // ─── État global du module (partagé par toutes les modales) ──────────────
     // Pile des modales ouvertes : la DERNIÈRE entrée est le « sommet », la
@@ -967,7 +967,16 @@ body.holaf-modal-open { overflow: hidden; }
                 if (isSubmit) b.setAttribute("form", act.form);
                 b.className = "holaf-modal-btn holaf-modal-btn-" + (act.type || "primary");
                 if (typeof act.className === "string" && act.className.trim()) {
-                    b.classList.add(act.className.replace(/^\./, ""));
+                    // 0.8.1 : `act.className` peut contenir PLUSIEURS classes
+                    // séparées par des espaces — `classList.add("a b")` levait
+                    // InvalidCharacterError et la modale ne s'ouvrait pas.
+                    // split + try/catch : une classe invalide n'empêche plus
+                    // l'ouverture.
+                    act.className.split(/\s+/).forEach((raw) => {
+                        const c = raw.replace(/^\./, "");
+                        if (!c) return;
+                        try { b.classList.add(c); } catch (e) { /* noop */ }
+                    });
                 }
                 b.textContent = str(act.label, "OK");
                 if (act.autoFocus) b.setAttribute("data-holaf-autofocus", "1");

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * Holaf UI — Brique HolafColor · version 0.1.1
+ * Holaf UI — Brique HolafColor · version 0.1.2
  * ─────────────────────────────────────────────────────────────────────────────
  * Utilitaires couleur en PUR JS, SANS DOM et SANS CSS.
  * Brique « sans style » (comme viewport) : elle ne touche à aucun DOM, ne pose
@@ -36,7 +36,7 @@
 const HolafColor = (function () {
     "use strict";
 
-    const VERSION = "0.1.1";
+    const VERSION = "0.1.2";
 
     // ─── Validation / parsing d'un hex ─────────────────────────────────────
     // Accepte "#rgb" ou "#rrggbb" (le '#' est facultatif). Lève une Error
@@ -80,7 +80,14 @@ const HolafColor = (function () {
     // ─── RGB ↔ HSL ─────────────────────────────────────────────────────────
     // s/l renvoyés en pourcent (0-100), h en degrés (0-360).
     function rgbToHsl(r, g, b) {
+        // 0.1.2 : accepte l'objet `{r,g,b}` (comme rgbToHex) au lieu de
+        // renvoyer [NaN,NaN,NaN] en silence.
         if (Array.isArray(r)) { b = r[2]; g = r[1]; r = r[0]; }
+        else if (r && typeof r === "object") { const o = r; r = o.r; g = o.g; b = o.b; }
+        if (typeof r !== "number" || typeof g !== "number" || typeof b !== "number" ||
+            !isFinite(r) || !isFinite(g) || !isFinite(b)) {
+            throw new TypeError("HolafColor.rgbToHsl : attendu (r,g,b) numériques, un tableau [r,g,b] ou un objet {r,g,b}.");
+        }
         r /= 255; g /= 255; b /= 255;
         const max = Math.max(r, g, b);
         const min = Math.min(r, g, b);

@@ -212,7 +212,7 @@ describe("HolafToast — accessibilité et CSS", () => {
     });
 
     it("expose la version et window.HolafToast", () => {
-        expect(HolafToast.version).toBe("0.8.0");
+        expect(HolafToast.version).toBe("0.8.1");
         expect(window.HolafToast).toBe(HolafToast);
     });
 });
@@ -891,5 +891,21 @@ describe("HolafToast — mode CSS externe (v0.5.2)", () => {
         expect(styleEl()).toBeNull();
         HolafToast.info("re", { duration: 0, injectStyles: true }); // appel true → injecte
         expect(styleEl()).not.toBeNull();
+    });
+});
+
+// ── 0.8.1 : la règle mobile --ht-width gagne contre une surcharge inline ──
+describe("HolafToast 0.8.1 — --ht-width responsive", () => {
+    it("la règle @media 600px porte !important sur --ht-width", () => {
+        const css = HolafToast.getCss();
+        const media = css.slice(css.indexOf("@media (max-width: 600px)"));
+        expect(media).toMatch(/--ht-width:\s*100%\s*!important/);
+    });
+
+    it("une surcharge inline n'a plus la main (règle !important)", () => {
+        // On vérifie le CSS tel que sérialisé : priorité !important garantit
+        // que l'auteur ne peut pas réécrire la largeur au mobile via style="".
+        const css = HolafToast.getCss();
+        expect(css).toContain("--ht-width: 100% !important");
     });
 });

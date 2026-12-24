@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * Holaf UI — Brique HolafFetch · version 0.2.1
+ * Holaf UI — Brique HolafFetch · version 0.2.2
  * ─────────────────────────────────────────────────────────────────────────────
  * Wrapper HTTP maison, purement LOGIQUE : aucun DOM, aucun CSS. Il remplace
  * les apiFetch maison des projets (AiKore, CaddyPanel, airunner, Kinoscribe,
@@ -37,7 +37,7 @@
 const HolafFetch = (function () {
     "use strict";
 
-    const VERSION = "0.2.1";
+    const VERSION = "0.2.2";
 
     // ─── Constantes du module ────────────────────────────────────────────────
     const DEFAULT_TIMEOUT = 30000; // ms ; 0 = aucun timeout
@@ -89,6 +89,9 @@ const HolafFetch = (function () {
             this.status = opts.status; // statut HTTP (0 = réseau/timeout)
             this.data = opts.data;     // corps JSON parsé (si JSON)
             this.body = opts.body;     // corps brut (texte) si non-JSON
+            // 0.2.2 : vrai quand la requête a été annulée par le signal de
+            // l'appelant (jamais réessayée).
+            this.aborted = opts.aborted === true;
         }
     }
 
@@ -240,8 +243,11 @@ const HolafFetch = (function () {
     // ─── Backoff exponentiel + petit jitter ─────────────────────────────────
     function backoff(base, attempt) {
         const exp = base * Math.pow(2, attempt);
-        const jitter = Math.random() * exp * 0.2; // ±10 % de bruit
-        return Math.round(exp + jitter);
+        // ±10 % de bruit : l'ancien calcul `exp + Math.random()*exp*0.2`
+        // n'était JAMAIS négatif (+0..+20 %), contrairement au commentaire.
+        // 0.2.2 : 0,9..1,1 × exp (centré sur exp, ±10 % réel).
+        const factor = 0.9 + Math.random() * 0.2;
+        return Math.round(exp * factor);
     }
 
     function sleep(ms) {
@@ -283,6 +289,14 @@ const HolafFetch = (function () {
             let timeoutId = null;
             let abortedByTimeout = false;
 
+            // `raw: true` rend la Response à l'appelant : le flux doit rester
+            // coupable par le signal de l'appelant APRÈS le retour. Dans les
+            // autres modes, on démonte nos deux écoutes au retour (BUG 2 :
+            // sans cela, un AbortController réutilisé pour N requêtes
+            // accumulait N écoutes `abort`, `{ once: true }` ne s'activant
+            // qu'au déclenchement).
+            const isRaw = opts.raw === true;
+
             // Relaie l'annulation externe (signal de l'appelant) vers notre
             // controller, pour combiner timeout + signal sans conflit.
             const onExternalAbort = () => controller.abort();
@@ -290,6 +304,12 @@ const HolafFetch = (function () {
                 if (externalSignal.aborted) controller.abort();
                 else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
             }
+
+            // Démonte le timer + l'écoute externe (sûreté : appelable plusieurs fois).
+            const cleanup = () => {
+                if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+                if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
+            };
 
             if (timeout > 0) {
                 timeoutId = setTimeout(() => {
@@ -327,11 +347,26 @@ const HolafFetch = (function () {
                 // reste opérante : l'écouteur d'annulation externe (plus bas)
                 // n'est PAS retiré, un abort du signal de l'appelant peut
                 // toujours couper un flux raw en cours.
-                if (timeoutId) clearTimeout(timeoutId);
+                if (isRaw) {
+                    // raw: on NE retire PAS l'écouteur externe — le flux doit
+                    // rester coupable après le retour.
+                    if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+                } else {
+                    // 0.2.2 : plus de fuite d'écouteur AbortSignal par requête.
+                    cleanup();
+                }
                 return parsed;
             } catch (err) {
-                if (timeoutId) clearTimeout(timeoutId);
-                if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
+                cleanup();
+
+                // ── Annulation EXTERNE (0.2.2) ──
+                // Avant, un abort du signal de l'appelant tombait dans
+                // « erreur réseau » et était RÉESSAYÉ. On ne réessaie jamais :
+                // l'appelant a demandé l'arrêt, on lève tout de suite.
+                const abortedExternally = !!externalSignal && externalSignal.aborted && !abortedByTimeout;
+                if (abortedExternally) {
+                    throw new HolafFetchError("aborted", { status: 0, aborted: true });
+                }
 
                 // ── Timeout ──
                 if (abortedByTimeout) {
@@ -355,6 +390,12 @@ const HolafFetch = (function () {
                 }
 
                 // ── Erreur réseau (fetch a rejeté) ──
+                // 0.2.2 : un rejet nommé AbortError / AbortSignal aborted
+                // signale une annulation, pas une panne réseau — on ne
+                // réessaie pas.
+                if (err && (err.name === "AbortError" || (externalSignal && externalSignal.aborted))) {
+                    throw new HolafFetchError("aborted", { status: 0, aborted: true });
+                }
                 lastError = new HolafFetchError("erreur réseau", { status: 0 });
                 if (attempt < attempts - 1) {
                     await sleep(backoff(backoffMs, attempt));

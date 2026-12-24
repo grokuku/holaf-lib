@@ -1,11 +1,11 @@
-# HolafColor — utilitaires couleur (brique holaf-lib v0.1.1)
+# HolafColor — utilitaires couleur (brique holaf-lib v0.1.2)
 
 Brique **sans style** (comme `viewport`) : des utilitaires couleur en **PUR JS,
 sans DOM ni CSS**. Un seul fichier (`holaf-color.js`), zéro dépendance. Elle ne
 touche pas au DOM, ne pose aucune variable CSS ni feuille de style — c'est une
 boîte à outils pure.
 
-**Version : 0.1.1**
+**Version : 0.1.2**
 
 ---
 
@@ -144,6 +144,10 @@ HolafColor.contrastRatio(fam.dark.text,  fam.dark.background);  // ≥ 4.5
 ---
 
 ## 4. Version
+
+- **0.1.2** — `rgbToHsl` accepte l'objet `{r,g,b}` (comme `rgbToHex`) au lieu
+  de renvoyer `[NaN,NaN,NaN]` en silence ; une entrée non numérique lève une
+  `TypeError` explicite.
 
 - **0.1.1** — ajout de `generateFamily(accent, options?)` → `{ light, dark }`
   (deux palettes `generateTheme`, fonds clair/sombre, texte adaptatif).
