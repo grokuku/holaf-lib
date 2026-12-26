@@ -87,7 +87,7 @@ function zonal(id, type, zones) {
 
 describe("HolafImageEditor — schéma & métadonnées", () => {
     it("expose la version de brique et l'alias `version`", () => {
-        expect(VERSION).toBe("0.1.0");
+        expect(VERSION).toBe("0.1.1");
         expect(version).toBe(VERSION);
     });
 
