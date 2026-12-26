@@ -970,3 +970,221 @@ describe("HolafImageEditor — surface fermée (headless strict)", () => {
         expect(() => render(new Uint8ClampedArray(0), 5000, 5000, { v: 2 })).toThrow(RangeError);
     });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// P3e — RÉFÉRENCE LENTE indépendante : mêmes règles que PARITY_SPEC, écrites
+// une à une (rdiv half-up explicite, aucune table), pour prouver que les
+// CHEMINS OPTIMISÉS (tables 256 / 65 536 au-delà du seuil, rotation de teinte
+// inlinée) rendent EXACTEMENT les mêmes octets que le calcul direct — c'est
+// ce test qui tue un mutant « 1 LSB d'écart » dans une table.
+describe("HolafImageEditor — optimisation bit-exacte (tables exactes)", () => {
+    const rdivSlow = (n, d) => {
+        if (d < 0) { n = -n; d = -d; }
+        const q = Math.floor(n / d);
+        const r = n - q * d;
+        return (2 * r >= d) ? q + 1 : q;
+    };
+    const clampSlow = (v) => (v < 0 ? 0 : (v > 255 ? 255 : v));
+    const lumaSlow = (r, g, b) => rdivSlow(299 * r + 587 * g + 114 * b, 1000);
+    const mixSlow = (base, top, m) => {
+        if (m >= 255) return top;
+        if (m <= 0) return base;
+        return rdivSlow(base * (255 - m) + top * m, 255);
+    };
+    const weightSlow = (zone, l) => {
+        if (zone === "all") return 255;
+        if (zone === "shadows") return l <= 127 ? rdivSlow(255 * (127 - l), 127) : 0;
+        if (zone === "midtones") {
+            if (l < 64) return 0;
+            if (l < 127) return rdivSlow(255 * (l - 64), 63);
+            if (l < 192) return rdivSlow(255 * (192 - l), 65);
+            return 0;
+        }
+        return l < 128 ? 0 : rdivSlow(255 * (l - 128), 127);
+    };
+    const milliSlow = (v) => Math.floor(v * 1000 + 0.5);
+
+    /** Bruit déterministe (LCG) : couvre tout le domaine 0..255 par canal. */
+    function noise(w, h, seed0 = 0x51ed) {
+        const out = new Uint8ClampedArray(w * h * 4);
+        let seed = seed0;
+        for (let i = 0; i < out.length; i += 1) {
+            seed = (Math.imul(1103515245, seed) + 12345) & 0x7fffffff;
+            out[i] = (seed >>> 16) & 255;
+        }
+        return out;
+    }
+
+    /** Passe tonale de référence (calcul direct, pixel par pixel). */
+    function tonalRef(src, w, h, type, zone, value) {
+        const out = new Uint8ClampedArray(src);
+        const f = milliSlow(value);
+        const degInt = ((Math.round(value) % 360) + 360) % 360;
+        const shift = rdivSlow(degInt * 1536, 360);
+        for (let i = 0; i < out.length; i += 4) {
+            const r = src[i];
+            const g = src[i + 1];
+            const b = src[i + 2];
+            let tr;
+            let tg;
+            let tb;
+            if (type === "brightness") {
+                tr = clampSlow(rdivSlow(r * f, 1000));
+                tg = clampSlow(rdivSlow(g * f, 1000));
+                tb = clampSlow(rdivSlow(b * f, 1000));
+            } else if (type === "contrast") {
+                tr = clampSlow(128 + rdivSlow((r - 128) * f, 1000));
+                tg = clampSlow(128 + rdivSlow((g - 128) * f, 1000));
+                tb = clampSlow(128 + rdivSlow((b - 128) * f, 1000));
+            } else if (type === "saturation") {
+                const y = lumaSlow(r, g, b);
+                tr = clampSlow(rdivSlow(1000 * y + (r - y) * f, 1000));
+                tg = clampSlow(rdivSlow(1000 * y + (g - y) * f, 1000));
+                tb = clampSlow(rdivSlow(1000 * y + (b - y) * f, 1000));
+            } else {
+                // teinte : HSV entier en 1/1536 de tour
+                const mx = Math.max(r, g, b);
+                const mn = Math.min(r, g, b);
+                const d = mx - mn;
+                let t = 0;
+                if (d > 0) {
+                    const num = (mx === r) ? (g - b) : ((mx === g) ? (b - r + 2 * d) : (r - g + 4 * d));
+                    t = rdivSlow(num * 256, d);
+                    t = ((t % 1536) + 1536) % 1536;
+                    t = (t + shift) % 1536;
+                }
+                const sector = Math.floor(t / 256);
+                const frac = t - sector * 256;
+                const x = rdivSlow(d * frac, 256);
+                const x2 = d - x;
+                if (d === 0) { tr = r; tg = g; tb = b; } else if (sector === 0) { tr = mx; tg = mn + x; tb = mn; } else if (sector === 1) { tr = mn + x2; tg = mx; tb = mn; } else if (sector === 2) { tr = mn; tg = mx; tb = mn + x; } else if (sector === 3) { tr = mn; tg = mn + x2; tb = mx; } else if (sector === 4) { tr = mn + x; tg = mn; tb = mx; } else { tr = mx; tg = mn; tb = mn + x2; }
+                tr = clampSlow(tr); tg = clampSlow(tg); tb = clampSlow(tb);
+            }
+            const m = weightSlow(zone, lumaSlow(r, g, b));
+            if (m === 0) continue;
+            out[i] = mixSlow(r, tr, m);
+            out[i + 1] = mixSlow(g, tg, m);
+            out[i + 2] = mixSlow(b, tb, m);
+        }
+        return out;
+    }
+
+    // 128×128 = 16 384 pixels : PILE au seuil des tables (chemin optimisé).
+    const W = 128;
+    const H = 128;
+    const BIG = noise(W, H);
+
+    const CASES = [
+        ["brightness", "all", 1.2],
+        ["brightness", "all", 0],
+        ["brightness", "all", 2],
+        ["brightness", "shadows", 1.6],
+        ["brightness", "highlights", 0.85],
+        ["contrast", "all", 1.4],
+        ["contrast", "all", 0],
+        ["contrast", "midtones", 2],
+        ["saturation", "all", 1.3],
+        ["saturation", "all", 0],
+        ["saturation", "all", 2],
+        ["saturation", "shadows", 0.4],
+        ["hue", "all", 12],
+        ["hue", "all", -180],
+        ["hue", "shadows", 45],
+        ["hue", "highlights", 359],
+    ];
+
+    it("les tables (≥ 16 384 px) rendent EXACTEMENT le calcul direct — 0 LSB", () => {
+        for (const [type, zone, value] of CASES) {
+            const fast = applyTonalPasses(BIG, W, H, [{ type, zone, value }]);
+            const slow = tonalRef(BIG, W, H, type, zone, value);
+            expect(sha256(fast), `${type}/${zone}/${value} : divergence avec la référence lente`).toBe(sha256(slow));
+        }
+    });
+
+    it("le calcul direct (< seuil) et les tables donnent le même résultat sur un extrait", () => {
+        // 16×16 = 256 px : sous le seuil → calcul direct ; la référence lente
+        // doit aussi coïncider (les deux chemins sont couverts).
+        const small = noise(16, 16, 0x77);
+        for (const [type, zone, value] of CASES) {
+            const fast = applyTonalPasses(small, 16, 16, [{ type, zone, value }]);
+            const slow = tonalRef(small, 16, 16, type, zone, value);
+            expect(sha256(fast), `${type}/${zone}/${value} (petit) : divergence`).toBe(sha256(slow));
+        }
+    });
+
+    it("la rotation de teinte inlinée traite les gris sans les modifier", () => {
+        const gray = flat(80, W, H);
+        const out = applyTonalPasses(gray, W, H, [{ type: "hue", zone: "all", value: 90 }]);
+        expect(redChannel(out).every((v) => v === 80)).toBe(true);
+    });
+
+    it("l'optimisation ne touche ni l'alpha ni les bords répliqués du flou", () => {
+        const src = noise(64, 64, 0x99);
+        const blurred = applySpatial(src, 64, 64, [{ type: "blur", value: 2 }]);
+        expect(alphaChannel(blurred)).toEqual(alphaChannel(src));
+        // Référence : box blur SÉPARABLE (PARITY_SPEC.boxBlur) — moyenne
+        // entière (somme + k//2)//k, bords répliqués, k = 2·2 + 1 = 5.
+        const k = 5;
+        const half = (k - 1) >> 1;
+        const rowMean = (x, y, c) => {
+            let s = 0;
+            for (let i2 = -half; i2 <= half; i2 += 1) {
+                s += src[(y * 64 + Math.min(63, Math.max(0, x + i2))) * 4 + c];
+            }
+            return Math.floor((s + (k >> 1)) / k);
+        };
+        for (const [x, y] of [[0, 0], [63, 0], [0, 63], [63, 63], [31, 17]]) {
+            for (let c = 0; c < 3; c += 1) {
+                let s = 0;
+                for (let j = -half; j <= half; j += 1) {
+                    s += rowMean(x, Math.min(63, Math.max(0, y + j)), c);
+                }
+                expect(blurred[(y * 64 + x) * 4 + c]).toBe(Math.floor((s + (k >> 1)) / k));
+            }
+        }
+    });
+
+    it("la netteté (table exacte ≥ seuil) rend le même résultat que le calcul direct", () => {
+        const f = milliSlow(1);
+        const blurred = applySpatial(BIG, W, H, [{ type: "blur", value: 1 }]);
+        const sharp = applySpatial(BIG, W, H, [{ type: "sharpen", value: 1 }]);
+        // référence : unsharp sur le flou box 3×3 (blur 1 = noyau 3×3)
+        for (let i = 0; i < BIG.length; i += 4) {
+            for (let c = 0; c < 3; c += 1) {
+                const v = BIG[i + c];
+                const b = blurred[i + c];
+                expect(sharp[i + c]).toBe(clampSlow(v + rdivSlow((v - b) * f, 1000)));
+            }
+            expect(sharp[i + 3]).toBe(BIG[i + 3]);
+        }
+    });
+
+    it("la vignette (tables ux/uy/m(d)) rend le même résultat que la formule analytique", () => {
+        const intensity = 0.5;
+        const iMilli = milliSlow(intensity);
+        const out = applySpatial(BIG, W, H, [{ type: "vignette", value: intensity }]);
+        const VIG_SCALE2 = 4096 * 4096;
+        const isqrtSlow = (n) => {
+            let r = Math.floor(Math.sqrt(n));
+            while (r > 0 && r * r > n) r -= 1;
+            while ((r + 1) * (r + 1) <= n) r += 1;
+            return r;
+        };
+        for (const [x, y] of [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1], [64, 64], [3, 117]]) {
+            const qx = 2 * x + 1 - W;
+            const qy = 2 * y + 1 - H;
+            const ux = Math.floor((qx * qx * VIG_SCALE2) / (W * W));
+            const uy = Math.floor((qy * qy * VIG_SCALE2) / (H * H));
+            const d = isqrtSlow(ux + uy);
+            const a = clampSlow(rdivSlow((d - 2253) * 255, 3686));
+            const m = clampSlow(rdivSlow(iMilli * a * 7, 10000));
+            const i = (y * W + x) * 4;
+            for (let c = 0; c < 3; c += 1) {
+                const want = (m === 0) ? BIG[i + c] : rdivSlow(BIG[i + c] * (255 - m), 255);
+                expect(out[i + c]).toBe(want);
+            }
+            expect(out[i + 3]).toBe(BIG[i + 3]);
+        }
+    });
+});
